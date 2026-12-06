@@ -23,14 +23,6 @@
 	status = "disabled";
 };
 
-&cdc_dmic01_gpios {
-	status = "disabled";
-};
-
-&cdc_dmic23_gpios {
-	status = "disabled";
-};
-
 &clock_audio_wsa_1 {
 	status = "disabled";
 };
