@@ -137,3 +137,9 @@ Android.bp
 
 # Ignore script log file
 log.txt
+
+# DT overlay build tree (throwaway out dir, see README)
+/out-dtbo/
+
+# Local build log
+/build.log

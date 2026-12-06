@@ -1,0 +1,262 @@
+#!/bin/bash
+# FlopKernel static gates (trinket / ginkgo / willow)
+# Run from the kernel tree root, e.g.:  bash gate_check.sh
+set -u
+
+K="${K:-$(pwd)}"
+OUT="$K/out"
+BOOT="$OUT/arch/arm64/boot"
+IMG="$BOOT/Image.gz-dtb"
+DTBO="$BOOT/dtbo.img"
+RELEASE_FILE="$OUT/include/config/kernel.release"
+DTBO_SRC="$OUT/arch/arm64/boot/dts/xiaomi/ginkgo-trinket-overlay.dtbo"
+
+fail=0
+ok()  { printf 'PASS: %s\n' "$*"; }
+bad() { printf 'FAIL: %s\n' "$*"; fail=1; }
+info(){ printf '      %s\n' "$*"; }
+
+echo "=============================================================="
+echo " Gate 0: build artifacts"
+echo "=============================================================="
+if [ -f "$IMG" ]; then
+  ok "Image.gz-dtb ($(stat -c%s "$IMG") bytes)"
+else
+  bad "Image.gz-dtb missing: $IMG"
+fi
+[ -f "$OUT/vmlinux" ] && ok "vmlinux ($(stat -c%s "$OUT/vmlinux") bytes)" || bad "vmlinux missing"
+[ -f "$RELEASE_FILE" ] && ok "kernel.release = $(cat "$RELEASE_FILE")" || bad "kernel.release missing"
+
+echo
+echo "=============================================================="
+echo " Gate 1: DTB payload inside Image.gz-dtb"
+echo "=============================================================="
+# NOTE: the string "willow" does not exist anywhere in this tree's DTS
+# (ginkgo and willow share the same trinket DTS), so the check is done on
+# the real selection keys used by the Qualcomm bootloader: msm-id/board-id,
+# plus __symbols__ which the bootloader needs to apply the dtbo overlay.
+if [ -f "$IMG" ]; then
+  python3 - "$IMG" <<'PY'
+import sys, zlib, struct
+
+path = sys.argv[1]
+data = open(path, "rb").read()
+d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+d.decompress(data)
+rest = d.unused_data
+
+if len(rest) < 8:
+    print("FAIL: no appended DTB region (image is kernel-only)")
+    sys.exit(1)
+
+def parse(blob):
+    hdr = struct.unpack(">10I", blob[:40])
+    off_struct, off_strings = hdr[2], hdr[3]
+    size_strings, size_struct = hdr[8], hdr[9]
+    strs = blob[off_strings:off_strings + size_strings]
+    def s(o):
+        e = strs.index(b"\x00", o)
+        return strs[o:e].decode("latin-1")
+    p, depth, props, end = off_struct, 0, {}, off_struct + size_struct
+    while p + 4 <= end:
+        tok, = struct.unpack(">I", blob[p:p+4]); p += 4
+        if tok == 1:
+            e = blob.index(b"\x00", p); p = (e + 1 + 3) & ~3; depth += 1
+        elif tok == 2:
+            depth -= 1
+            if depth < 0: break
+        elif tok == 3:
+            ln, no = struct.unpack(">II", blob[p:p+8]); p += 8
+            val = blob[p:p+ln]; p = (p + ln + 3) & ~3
+            if depth == 1: props[s(no)] = val
+        elif tok == 4:
+            pass
+        elif tok == 9:
+            break
+        else:
+            break
+    return props, b"__symbols__" in blob
+
+def u32s(v, n):
+    if len(v) < 4 * n: return None
+    return struct.unpack(">%dI" % n, v[:4*n])
+
+off, n, rows = 0, 0, []
+while off + 8 <= len(rest):
+    magic, = struct.unpack(">I", rest[off:off+4])
+    if magic != 0xD00DFEED: break
+    ts, = struct.unpack(">I", rest[off+4:off+8])
+    blob = rest[off:off+ts]
+    props, syms = parse(blob)
+    model = props.get("model", b"").rstrip(b"\x00").decode("latin-1", "replace")
+    msm = u32s(props.get("qcom,msm-id", b""), 2)
+    bid = u32s(props.get("qcom,board-id", b""), 2)
+    rows.append((n+1, ts, syms, model, msm, bid))
+    n += 1; off += ts
+
+if n == 0:
+    print("FAIL: zero DTBs appended")
+    sys.exit(1)
+
+print("      %d DTB(s), %d bytes total" % (n, off))
+for i, ts, syms, model, msm, bid in rows:
+    m = "msm-id=%s" % ("/".join("0x%x" % x for x in msm) if msm else "?")
+    b = "board-id=%s" % ("/".join("0x%x" % x for x in bid) if bid else "?")
+    print("      #%-2d %7d B  symbols=%-5s %s %s  %s" % (i, ts, syms, m, b, model))
+
+errs = []
+if not any(r[2] for r in rows):
+    errs.append("no appended DTB carries __symbols__ (dtbo overlay cannot be applied)")
+if not any(r[4] and r[4][0] == 394 for r in rows):
+    errs.append("no appended DTB with qcom,msm-id = <394 ...> (trinket)")
+
+for e in errs:
+    print("FAIL: " + e)
+sys.exit(1 if errs else 0)
+PY
+  if [ $? -eq 0 ]; then
+    ok "DTB payload valid (trinket msm-id present, base has __symbols__)"
+  else
+    bad "DTB payload check failed (see above)"
+  fi
+else
+  bad "skipped: Image.gz-dtb missing"
+fi
+
+echo
+echo "=============================================================="
+echo " Gate 2: dtbo.img"
+echo "=============================================================="
+if [ ! -f "$DTBO" ]; then
+  bad "dtbo.img missing: $DTBO"
+  info "this tree has no dtbo.img make target; build it explicitly:"
+  info "  python3 scripts/dtc/libfdt/mkdtboimg.py create $DTBO \\"
+  info "    --custom0=0x00000000 --custom1=0x00000000 --page_size=4096 $DTBO_SRC"
+else
+  python3 - "$DTBO" <<'PY'
+import sys, struct
+
+path = sys.argv[1]
+buf = open(path, "rb").read()
+if len(buf) < 32:
+    print("FAIL: dtbo.img too small"); sys.exit(1)
+magic, total, hsz, esz, cnt, eoff, psz, ver = struct.unpack(">8I", buf[:32])
+if magic != 0xD7B7AB1E:
+    print("FAIL: bad dtbo magic 0x%08x" % magic); sys.exit(1)
+print("      magic=0x%08x total=%d header=%d entry=%d count=%d page=%d ver=%d"
+      % (magic, total, hsz, esz, cnt, psz, ver))
+if cnt < 1:
+    print("FAIL: dtbo.img has no entries"); sys.exit(1)
+
+def root_props(blob):
+    hdr = struct.unpack(">10I", blob[:40])
+    off_struct, off_strings = hdr[2], hdr[3]
+    size_strings, size_struct = hdr[8], hdr[9]
+    strs = blob[off_strings:off_strings+size_strings]
+    def s(o):
+        e = strs.index(b"\x00", o); return strs[o:e].decode("latin-1")
+    p, depth, props, end = off_struct, 0, {}, off_struct + size_struct
+    while p + 4 <= end:
+        tok, = struct.unpack(">I", blob[p:p+4]); p += 4
+        if tok == 1:
+            e = blob.index(b"\x00", p); p = (e+1+3) & ~3; depth += 1
+        elif tok == 2:
+            depth -= 1
+            if depth < 0: break
+        elif tok == 3:
+            ln, no = struct.unpack(">II", blob[p:p+8]); p += 8
+            val = blob[p:p+ln]; p = (p+ln+3) & ~3
+            if depth == 1: props[s(no)] = val
+        elif tok == 4: pass
+        elif tok == 9: break
+        else: break
+    return props
+
+def u32s(v, n):
+    if len(v) < 4*n: return None
+    return struct.unpack(">%dI" % n, v[:4*n])
+
+ok = True
+for i in range(cnt):
+    o = eoff + i*esz
+    dsz, doff = struct.unpack(">II", buf[o:o+8])
+    eid, rev = struct.unpack(">II", buf[o+8:o+16])
+    blob = buf[doff:doff+dsz]
+    if len(blob) < 40 or struct.unpack(">I", blob[:4])[0] != 0xD00DFEED:
+        print("FAIL: entry %d payload is not an FDT" % i); ok = False; continue
+    pr = root_props(blob)
+    msm = u32s(pr.get("qcom,msm-id", b""), 2)
+    bid = u32s(pr.get("qcom,board-id", b""), 2)
+    model = pr.get("model", b"").rstrip(b"\x00").decode("latin-1", "replace")
+    print("      entry %d: %d B id=%d rev=%d msm-id=%s board-id=%s %s"
+          % (i, dsz, eid, rev,
+             "/".join("0x%x" % x for x in msm) if msm else "?",
+             "/".join("0x%x" % x for x in bid) if bid else "?",
+             model))
+    if not (msm and msm[0] == 394):
+        print("FAIL: entry %d has no trinket msm-id (394)" % i); ok = False
+    if not (bid and bid[0] == 34):
+        print("FAIL: entry %d board-id is not 34 (ginkgo/willow)" % i); ok = False
+sys.exit(0 if ok else 1)
+PY
+  if [ $? -eq 0 ]; then
+    ok "dtbo.img valid (trinket msm-id 394, board-id 34)"
+  else
+    bad "dtbo.img check failed (see above)"
+  fi
+fi
+
+echo
+echo "=============================================================="
+echo " Gate 3: vermagic (kernel vs every .ko)"
+echo "=============================================================="
+if [ -f "$RELEASE_FILE" ]; then
+  REL="$(cat "$RELEASE_FILE")"
+  info "UTS_RELEASE = $REL"
+  KOS=$(find "$OUT" -name '*.ko' | sort)
+  NKO=$(printf '%s\n' "$KOS" | grep -c . || true)
+  info "modules built: $NKO"
+  mismatch=0
+  for ko in $KOS; do
+    v=$(strings "$ko" | grep -m1 '^vermagic=' | cut -d= -f2- | awk '{print $1}')
+    if [ "$v" != "$REL" ]; then
+      bad "$(basename "$ko"): vermagic='$v' != '$REL'"
+      mismatch=1
+    fi
+  done
+  [ "$mismatch" -eq 0 ] && ok "all $NKO modules match UTS_RELEASE $REL"
+
+  for want in 88XXau 8188eu; do
+    if printf '%s\n' "$KOS" | grep -q "/$want\.ko$"; then
+      ok "$want.ko present ($(strings $(printf '%s\n' "$KOS" | grep "/$want\.ko$") | grep -m1 '^vermagic=' | cut -d= -f2-))"
+    else
+      bad "$want.ko not built"
+    fi
+  done
+else
+  bad "skipped: kernel.release missing"
+fi
+
+echo
+echo "=============================================================="
+echo " Info: built-in wireless drivers in vmlinux"
+echo "=============================================================="
+if [ -f "$OUT/vmlinux" ]; then
+  for sym in mt7601u_driver mt76x0_driver mt76x2u_driver rt2800usb_driver ath9k_hif_usb_driver rtl8192cu_driver rtl8xxxu_driver; do
+    if nm "$OUT/vmlinux" 2>/dev/null | grep -qw "$sym"; then
+      ok "built-in: $sym"
+    else
+      bad "not built-in: $sym"
+    fi
+  done
+fi
+
+echo
+echo "=============================================================="
+if [ "$fail" -eq 0 ]; then
+  echo " RESULT: ALL GATES PASSED"
+else
+  echo " RESULT: FAILED"
+fi
+echo "=============================================================="
+exit "$fail"
