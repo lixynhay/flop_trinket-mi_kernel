@@ -37,6 +37,7 @@
 *.su
 *.symtypes
 *.tar
+*.tgz
 *.xz
 Module.symvers
 modules.builtin
