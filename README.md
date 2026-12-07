@@ -142,7 +142,26 @@ LSM по умолчанию остаётся SELinux (`CONFIG_DEFAULT_SECURITY_S
 
 ---
 
-## Сборка
+## Быстрая сборка
+
+```sh
+./build.sh ksu      # KernelSU variant
+./build.sh noksu    # NoKSU variant
+```
+
+Скрипт выполняет полный цикл: defconfig + фрагменты, `dtbs`, `Image.gz-dtb`,
+`modules`, `dtbo.img`, затем `gate_check.sh`.
+
+По умолчанию: `CCACHE_DIR=/dev/shm/ccache`, `CC="ccache clang"`,
+`-j$(nproc)` (не более 12), `LD=aarch64-linux-gnu-ld`, `O=out` на ext4.
+
+| Переменная | Действие |
+|---|---|
+| `JOBS=N` | переопределить число потоков |
+| `NO_CCACHE=1` | отключить ccache |
+| `SKIP_GATES=1` | не запускать `gate_check.sh` |
+
+## Сборка вручную
 
 ```sh
 cd /root/project_willow/kernel
@@ -155,11 +174,13 @@ make O=out ARCH=arm64 vendor/trinket_defconfig \
 make O=out ARCH=arm64 dtbs
 
 # ядро + модули
-make O=out ARCH=arm64 -j8 Image.gz-dtb modules
+make O=out ARCH=arm64 -j12 Image.gz-dtb modules
 
 # статические гейты
 K=$PWD bash gate_check.sh
 ```
+
+Замеры и обоснование флагов — [`docs/BUILD-BENCHMARKS.md`](docs/BUILD-BENCHMARKS.md).
 
 Артефакты:
 
