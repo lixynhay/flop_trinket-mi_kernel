@@ -34,7 +34,7 @@ Magisk'ом). Root обязателен в обоих: без него не по
 | | Фича | Детали |
 |---|---|---|
 | ✅ | **Два варианта сборки** | `KSU` — со встроенным KernelSU Next + SUSFS; `NoKSU` — без KSU, рут через Magisk. Остальное идентично |
-| ✅ | **KernelSU Next + SUSFS v2.2.0** (вариант KSU) | Встроены в ядро, kprobes-хук, полный набор SUSFS-подфункций |
+| ✅ | **KernelSU Next + SUSFS v2.2.0** (вариант KSU) | Встроены в ядро, **manual hook** (не kprobes), полный набор SUSFS-подфункций |
 | ✅ | **Wi-Fi драйверы** | MT7601U, MT76x0u, MT76x2u, RT2800USB, ATH9K_HTC, RTL8188CU/8192CU, RTL8XXXU |
 | ✅ | **Realtek как модули** | `88XXau` (RTL8812AU/8814AU/8821AU) и `8188eu` — автозагрузка через `service.sh` |
 | ✅ | **ZRAM + ZSWAP** | Сжатие памяти: `zram`, `zsmalloc`, `zswap`, пул `zbud` |
@@ -88,8 +88,8 @@ USB Gadget Arsenal (Mass Storage / RNDIS / ECM / HID / serial) и автозаг
 
 | Вариант | Файл | Root-менеджер | Когда выбирать |
 |---|---|---|---|
-| **KSU** | `FlopKernel_NetHunter_willow_v9_KSU.zip` | KernelSU Next (встроен в ядро) | Android 12+; нужен KSU и SUSFS-скрытие |
-| **NoKSU** | `FlopKernel_NetHunter_willow_v9_NoKSU.zip` | Magisk (ставится отдельно) | Android 11 и ниже; вы уже на Magisk |
+| **KSU** | `FlopKernel_NetHunter_willow_v10_KSU.zip` | KernelSU Next (встроен в ядро, manual hook) | Android 12+; нужен KSU и SUSFS-скрытие |
+| **NoKSU** | `FlopKernel_NetHunter_willow_v10_NoKSU.zip` | Magisk (ставится отдельно) | Android 11 и ниже; вы уже на Magisk |
 
 > **NoKSU — это не «версия без рута».** Root нужен в обоих вариантах: без него
 > не работают `insmod` для `88XXau`/`8188eu` и `iwconfig`/`iw` из NetHunter.
@@ -128,8 +128,8 @@ su -c 'grep -cE " (ksu_|susfs_)" /proc/kallsyms'   # KSU: сотни, NoKSU: 0
 [Releases](https://github.com/lixynhay/flop_trinket-mi_kernel/releases):
 
 ```text
-FlopKernel_NetHunter_willow_v9_KSU.zip      # KernelSU Next + SUSFS
-FlopKernel_NetHunter_willow_v9_NoKSU.zip    # под Magisk
+FlopKernel_NetHunter_willow_v10_KSU.zip     # KernelSU Next + SUSFS
+FlopKernel_NetHunter_willow_v10_NoKSU.zip   # под Magisk
 ```
 
 Какой вариант выбрать — см. раздел [«Выбор версии»](#-выбор-версии).
@@ -146,7 +146,7 @@ sha256sum -c SHA256SUMS-release.txt
 
 ### 3. Прошейте ZIP
 
-**Install** → выберите скачанный ZIP (`..._v9_KSU.zip` или `..._v9_NoKSU.zip`)
+**Install** → выберите скачанный ZIP (`..._v10_KSU.zip` или `..._v10_NoKSU.zip`)
 → **Swipe to confirm**.
 
 Установщик (AnyKernel3) сам:
@@ -259,9 +259,9 @@ su -c 'enable_monitor.sh status'        # iface type: 803 = monitor
 > teardown/rebuild драйвера; если Android Wi-Fi уже работает, прошивка WCN3990
 > падает. Поэтому включение живёт в `post-fs-data.sh`, а не в `service.sh`.
 
-> **Если остались без Wi-Fi после прошивки v9** — прошейте бэкап boot или
+> **Если остались без Wi-Fi после прошивки v9+** — прошейте бэкап boot или
 > запустите `su -c 'recover_wifi.sh'`. Скрипт диагностирует состояние, сбросит
-> `con_mode` и перезапустит Wi-Fi. **Не удаляйте `wlan.ko` вручную** — в v9
+> `con_mode` и перезапустит Wi-Fi. **Не удаляйте `wlan.ko` вручную** — в v9+
 > драйвер есть только там, в ядре его нет.
 
 ### USB Gadget Arsenal
@@ -436,7 +436,11 @@ bash gate_check.sh
   `gser_bind`/`hidg_bind` встроены;
 - **Gate 5** — monitor mode: `CONFIG_QCA_CLD_WLAN=m`, наличие `wlan.ko`,
   символ `wma_inject_frame_via_vdev` определён, monitor не скомпилирован
-  «наружу», vermagic модуля совпадает с ядром.
+  «наружу», vermagic модуля совпадает с ядром;
+- **Gate 6** — KernelSU: `CONFIG_KSU_MANUAL_HOOK=y`, все hook-сайты
+  (`ksu_handle_sys_reboot` в `kernel/reboot.c`, `setresuid`, `execveat`,
+  `faccessat`, `stat`, `sys_read`) на месте, SUSFS-символы и `susfs_init`
+  вкомпилированы.
 
 Ожидаемый результат — `ALL GATES PASSED`.
 
@@ -495,13 +499,13 @@ GNU Make         4.4.1
 ### Что внутри ZIP
 
 ```text
-FlopKernel_NetHunter_willow_v9_{KSU,NoKSU}.zip
+FlopKernel_NetHunter_willow_v10_{KSU,NoKSU}.zip
 ├── anykernel.sh              # устройство, BLOCK=boot, версия
 ├── Image.gz-dtb              # ядро + 2 базовые DTB
 ├── dtbo.img                  # оверлей (board-id 34)
 ├── service.sh                # копия для /data/adb/service.d/
 ├── modules/
-│   ├── module.prop           # version=v9-KSU / v9-NoKSU
+│   ├── module.prop           # version=v10-KSU / v10-NoKSU
 │   ├── service.sh            # автозагрузка 88XXau / 8188eu + USB arsenal
 │   ├── post-fs-data.sh       # ранняя загрузка wlan.ko + monitor mode
 │   ├── enable_monitor.sh     # управление con_mode (WCN3990)
@@ -614,7 +618,7 @@ fastboot flash dtbo artifacts/dtbo.img
 - **`con_mode` на WCN3990 переключается только на загрузке.** Запись — полный
   teardown/rebuild драйвера; при живом Android Wi-Fi прошивка падает. Включение
   живёт в `post-fs-data.sh`, а не в `service.sh`.
-- **В v9 без `wlan.ko` Wi-Fi не работает вообще** — драйвер qcacld не встроен в
+- **В v9+ без `wlan.ko` Wi-Fi не работает вообще** — драйвер qcacld не встроен в
   ядро. При сбое загрузки модуля: `recover_wifi.sh` → перепрошивка ZIP →
   бэкап boot.
 - Инъекция на WCN3990 **не проверена на железе** (blind build).

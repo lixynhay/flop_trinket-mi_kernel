@@ -349,6 +349,70 @@ fi
 
 echo
 echo "=============================================================="
+echo " Gate 6: KernelSU hook mode"
+echo "=============================================================="
+KSU_CFG="$OUT/.config"
+if [ -f "$KSU_CFG" ]; then
+  if grep -qx 'CONFIG_KSU_NEXT=y' "$KSU_CFG"; then
+    ok "config: CONFIG_KSU_NEXT=y"
+
+    if grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' "$KSU_CFG"; then
+      ok "config: CONFIG_KSU_MANUAL_HOOK=y (manual hook)"
+      if grep -q 'ksu_handle_sys_reboot' "$K/kernel/reboot.c" 2>/dev/null; then
+        ok "manual hook: ksu_handle_sys_reboot present in kernel/reboot.c"
+      else
+        bad "manual hook: ksu_handle_sys_reboot MISSING -> hook will not activate"
+      fi
+      for site in "kernel/sys.c:ksu_handle_setresuid" \
+                  "fs/exec.c:ksu_handle_execveat" \
+                  "fs/open.c:ksu_handle_faccessat" \
+                  "fs/stat.c:ksu_handle_stat" \
+                  "fs/read_write.c:ksu_handle_sys_read"; do
+        f="${site%%:*}"; fn="${site##*:}"
+        if grep -q "$fn" "$K/$f" 2>/dev/null; then
+          ok "manual hook site: $fn ($f)"
+        else
+          bad "manual hook site missing: $fn ($f)"
+        fi
+      done
+    elif grep -qx 'CONFIG_KSU_KPROBES_HOOK=y' "$KSU_CFG"; then
+      info "config: CONFIG_KSU_KPROBES_HOOK=y (kprobes; upstream says not for <5.10)"
+    else
+      bad "config: no KernelSU hook mode selected"
+    fi
+
+    susfs=$(grep -c '^CONFIG_KSU_SUSFS.*=y' "$KSU_CFG" 2>/dev/null || echo 0)
+    if [ "$susfs" -ge 10 ]; then
+      ok "config: SUSFS enabled ($susfs symbols)"
+    else
+      bad "config: SUSFS symbols too few ($susfs)"
+    fi
+  else
+    info "config: KernelSU Next not enabled (NoKSU variant)"
+  fi
+else
+  bad "skipped: $KSU_CFG missing"
+fi
+
+if [ -f "$OUT/vmlinux" ]; then
+  if grep -qx 'CONFIG_KSU_NEXT=y' "$KSU_CFG" 2>/dev/null; then
+    for sym in ksu_handle_sys_reboot ksu_handle_execveat ksu_handle_setresuid; do
+      if nm "$OUT/vmlinux" 2>/dev/null | grep -qw "$sym"; then
+        ok "built-in: $sym"
+      else
+        bad "not built-in: $sym"
+      fi
+    done
+    if nm "$OUT/vmlinux" 2>/dev/null | grep -qw 'susfs_init'; then
+      ok "built-in: susfs_init"
+    else
+      bad "not built-in: susfs_init"
+    fi
+  fi
+fi
+
+echo
+echo "=============================================================="
 if [ "$fail" -eq 0 ]; then
   echo " RESULT: ALL GATES PASSED"
 else

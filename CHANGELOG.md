@@ -9,6 +9,61 @@
 
 Пока пусто.
 
+## [v10-nethunter-beta] — 2026-12-07
+
+**KernelSU Next переведён на ручной хук.** Kprobes-хук заменён на manual hook:
+upstream прямо пишет в Kconfig, что `KSU_KPROBES_HOOK` «should not be used on
+kernel below 5.10», а у нас 4.14.357. Функциональность и SUSFS не менялись.
+
+### Changed
+
+- **`CONFIG_KSU_KPROBES_HOOK=y` → `CONFIG_KSU_MANUAL_HOOK=y`** в
+  `trinket_defconfig`. Kbuild подтверждает: `-- KernelSU-Next: Hook mode: Manual`.
+- Хуки теперь ставятся прямыми вызовами в код ядра, а не через kprobes:
+  `ksu_handle_sys_reboot` (`kernel/reboot.c`), `ksu_handle_setresuid`
+  (`kernel/sys.c`), `ksu_handle_execveat` (`fs/exec.c`), `ksu_handle_faccessat`
+  (`fs/open.c`), `ksu_handle_stat` (`fs/stat.c`), `ksu_handle_sys_read`
+  (`fs/read_write.c`). Это стабильнее на 4.14, где kprobes на части путей
+  работает ненадёжно.
+- **Gate 6** в `gate_check.sh`: проверяет выбранный режим хука, наличие всех
+  hook-сайтов в исходниках и символы `ksu_handle_*` + `susfs_init` в `vmlinux`.
+
+### Notes
+
+- **Версия KernelSU Next не менялась — и это осознанно.** Вендорный код в
+  `drivers/kernelsu` — это **tip ветки `legacy`**, а не тег `v3.4.0-legacy`.
+  Сравнение с upstream-тарболами:
+
+  | Ref | Совпало | Отличий | Нет в upstream |
+  |---|---|---|---|
+  | `v3.4.0-legacy` | 36 | 43 | 62 |
+  | `v3.4.1` | 12 | 56 | 73 |
+  | `v3.4.2` | 14 | 56 | 71 |
+  | `legacy` (ветка) | **128** | **13** | **0** |
+
+  Все 13 отличий от ветки — это **SUSFS-интеграция** (`#ifdef CONFIG_KSU_SUSFS`
+  в `core/init.c`, `supercall/*`, `hook/setuid_hook.c`,
+  `feature/kernel_umount.c`, `selinux/*`) плюс строки версии в `Kbuild`.
+  Откат на `v3.4.0-legacy` был бы даунгрейдом и снёс бы все SUSFS-патчи.
+- `setup.sh` из upstream **не применялся**: он делает `git clone` и
+  `ln -sf ... kernelsu`, а у нас `drivers/kernelsu` — реальный каталог под git
+  (153 файла); симлинк создался бы внутри него. Плюс аргумент `legacy`
+  трактуется скриптом как `<commit-or-tag>` и сделал бы `git checkout legacy`
+  (tip ветки), то есть ничего не изменил бы.
+- Символы `KSU_MANUAL_HOOK`/`KSU_KPROBES_HOOK` определены в
+  `drivers/su_variants.Kconfig`, а в `drivers/kernelsu/kernel/Kconfig` они
+  закомментированы намеренно — иначе было бы дублирование определений.
+
+### Verified
+
+- Оба варианта: `ALL GATES PASSED`, включая новый Gate 6.
+- `CONFIG_KSU_MANUAL_HOOK=y`, `# CONFIG_KSU_KPROBES_HOOK is not set`,
+  12 символов `CONFIG_KSU_SUSFS*` сохранены.
+- В `vmlinux` присутствуют все `ksu_handle_*` и `susfs_init`; строк,
+  связывающих KSU с kprobes, — 0.
+- Версия в образе: `v3.4.2-legacy`.
+- `wlan.ko` без изменений (5 836 224 B) — monitor mode и инъекция не затронуты.
+
 ## [v9-nethunter-beta] — 2026-12-07
 
 **Monitor mode и инъекция на встроенном WCN3990.** Встроенный Wi-Fi
@@ -363,6 +418,7 @@ ZRAM + ZSWAP, WireGuard, USB Ethernet, BadUSB. Обе сборки сделан�
 - `arm64: dts: qcom: trinket`: убраны ссылки на несуществующие `cdc_dmic`
   GPIO.
 
+[v10-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v10-nethunter-beta
 [v9-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v9-nethunter-beta
 [v8-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v8-nethunter-beta
 [v7-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v7-nethunter-beta
