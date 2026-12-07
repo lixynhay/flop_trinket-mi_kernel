@@ -144,3 +144,6 @@ log.txt
 
 # Local build log
 /build.log
+
+# graphify knowledge graph: 126 MB, exceeds GitHub limits - local only
+graphify-out/
