@@ -26,6 +26,7 @@
 /* Header files */
 
 #include "wma.h"
+#include "wma_frame_inject.h"
 #include "wma_api.h"
 #include "cds_api.h"
 #include "wmi_unified_api.h"
@@ -3997,6 +3998,9 @@ QDF_STATUS wma_start(void)
 		goto end;
 	}
 
+	/* SEC-03: initialise the injection queue in process context. */
+	wma_inject_start();
+
 	status = wmi_unified_register_event_handler(wmi_handle,
 						    wmi_roam_event_id,
 						    wma_roam_event_callback,
@@ -4284,6 +4288,12 @@ QDF_STATUS wma_stop(void)
 		wma_handle->ack_work_ctx = NULL;
 	}
 
+	/*
+	 * SEC-07: cancel and drain the injection worker before WMA tears down
+	 * the objects it uses, so it cannot run during the stop sequence.
+	 */
+	wma_inject_deinit();
+
 	/* Destroy the timer for log completion */
 	qdf_status = qdf_mc_timer_destroy(&wma_handle->log_completion_timer);
 	if (qdf_status != QDF_STATUS_SUCCESS)
@@ -4421,6 +4431,14 @@ QDF_STATUS wma_close(void)
 	QDF_STATUS qdf_status = QDF_STATUS_SUCCESS;
 
 	WMA_LOGD("%s: Enter", __func__);
+
+	/*
+	 * Tear down the frame-injection worker FIRST, before any validation or
+	 * early return: a work item queued on system_wq must not outlive this
+	 * module. wma_inject_deinit() is idempotent, so calling it again from
+	 * cds_close() is harmless.
+	 */
+	wma_inject_deinit();
 
 	wma_handle = cds_get_context(QDF_MODULE_ID_WMA);
 

@@ -413,6 +413,118 @@ fi
 
 echo
 echo "=============================================================="
+echo " Gate 7: Docker config + injection queue"
+echo "=============================================================="
+DOCKER_CFG="$OUT/.config"
+if [ -f "$DOCKER_CFG" ]; then
+  for sym in USER_NS PID_NS IPC_NS OVERLAY_FS VETH IP_VS SECURITY_APPARMOR \
+             CGROUP_PIDS POSIX_MQUEUE MACVLAN IPVLAN VXLAN; do
+    if grep -qx "CONFIG_$sym=y" "$DOCKER_CFG"; then
+      ok "docker: CONFIG_$sym=y"
+    else
+      bad "docker: CONFIG_$sym is not =y"
+    fi
+  done
+  if grep -qx 'CONFIG_DEFAULT_SECURITY_SELINUX=y' "$DOCKER_CFG"; then
+    ok "docker: SELinux remains the default LSM"
+  fi
+else
+  bad "skipped: $DOCKER_CFG missing"
+fi
+
+INJ_OBJ="$OUT/drivers/staging/qcacld-3.0/core/wma/src/wma_frame_inject.o"
+if [ -f "$INJ_OBJ" ]; then
+  ok "inject: wma_frame_inject.o built ($(stat -c%s "$INJ_OBJ") bytes)"
+  for sym in wma_inject_frame_via_vdev wma_inject_get_stats \
+             wma_inject_reset_stats wma_inject_flush; do
+    if nm "$INJ_OBJ" 2>/dev/null | grep -qw "$sym"; then
+      ok "inject: $sym defined"
+    else
+      bad "inject: $sym MISSING"
+    fi
+  done
+  # The pool-leaking direct WMI call must be gone from the inject object.
+  if nm -u "$INJ_OBJ" 2>/dev/null | grep -qw 'wmi_mgmt_unified_cmd_send'; then
+    bad "inject: still calls wmi_mgmt_unified_cmd_send directly (desc_id leak)"
+  else
+    ok "inject: no direct wmi_mgmt_unified_cmd_send call"
+  fi
+  if nm -u "$INJ_OBJ" 2>/dev/null | grep -qw 'wlan_mgmt_txrx_mgmt_frame_tx'; then
+    ok "inject: routes through wlan_mgmt_txrx_mgmt_frame_tx (pool-allocated desc_id)"
+  else
+    bad "inject: does not use wlan_mgmt_txrx_mgmt_frame_tx"
+  fi
+
+  # SEC-01: the worker must be torn down on module unload.
+  if nm "$INJ_OBJ" 2>/dev/null | grep -qw 'wma_inject_deinit'; then
+    ok "inject: wma_inject_deinit defined"
+  else
+    bad "inject: wma_inject_deinit MISSING (workqueue UAF on rmmod)"
+  fi
+
+  WMA_MAIN_OBJ="$OUT/drivers/staging/qcacld-3.0/core/wma/src/wma_main.o"
+  if [ -f "$WMA_MAIN_OBJ" ]; then
+    if nm -u "$WMA_MAIN_OBJ" 2>/dev/null | grep -qw 'wma_inject_deinit'; then
+      ok "inject: wma_close() calls wma_inject_deinit"
+    else
+      bad "inject: wma_close() does NOT call wma_inject_deinit"
+    fi
+  fi
+
+  # SEC-07: the worker must hold objmgr references on psoc/pdev.
+  for sym in wlan_objmgr_psoc_try_get_ref wlan_objmgr_pdev_try_get_ref \
+             wlan_objmgr_psoc_release_ref wlan_objmgr_pdev_release_ref; do
+    if nm -u "$INJ_OBJ" 2>/dev/null | grep -qw "$sym"; then
+      ok "SEC-07: $sym used"
+    else
+      bad "SEC-07: $sym missing (psoc/pdev not ref-protected)"
+    fi
+  done
+
+  # SEC-03: init must happen in process context (wma_start) and be atomic.
+  if nm "$INJ_OBJ" 2>/dev/null | grep -qw 'wma_inject_start'; then
+    ok "SEC-03: wma_inject_start defined"
+  else
+    bad "SEC-03: wma_inject_start missing"
+  fi
+  if [ -f "$WMA_MAIN_OBJ" ]; then
+    if nm -u "$WMA_MAIN_OBJ" 2>/dev/null | grep -qw 'wma_inject_start'; then
+      ok "SEC-03: wma_start() initialises the queue in process context"
+    else
+      bad "SEC-03: wma_start() does not call wma_inject_start"
+    fi
+  fi
+  if grep -q 'g_inject_inited' "$K/drivers/staging/qcacld-3.0/core/wma/src/wma_frame_inject.c" 2>/dev/null; then
+    bad "SEC-03: non-atomic g_inject_inited still present"
+  else
+    ok "SEC-03: state is atomic (g_inject_inited removed)"
+  fi
+
+  # SEC-08: no qdf_nbuf_free() on the qdf_nbuf_put_tail() failure path.
+  if awk '/dst = qdf_nbuf_put_tail/,/return QDF_STATUS_E_NOMEM/' \
+       "$K/drivers/staging/qcacld-3.0/core/wma/src/wma_frame_inject.c" \
+       2>/dev/null | grep -q 'qdf_nbuf_free'; then
+    bad "SEC-08: qdf_nbuf_free on put_tail failure (double free)"
+  else
+    ok "SEC-08: no double free on put_tail failure"
+  fi
+
+  # SEC-06: wma_close() is skipped entirely when needShutdown is set, so
+  # cds_close() must tear the worker down unconditionally.
+  CDS_OBJ="$OUT/drivers/staging/qcacld-3.0/core/cds/src/cds_api.o"
+  if [ -f "$CDS_OBJ" ]; then
+    if nm -u "$CDS_OBJ" 2>/dev/null | grep -qw 'wma_inject_deinit'; then
+      ok "inject: cds_close() calls wma_inject_deinit (needShutdown path)"
+    else
+      bad "inject: cds_close() does NOT call wma_inject_deinit (SEC-06)"
+    fi
+  fi
+else
+  bad "inject: wma_frame_inject.o missing"
+fi
+
+echo
+echo "=============================================================="
 if [ "$fail" -eq 0 ]; then
   echo " RESULT: ALL GATES PASSED"
 else

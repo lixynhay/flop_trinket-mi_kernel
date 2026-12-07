@@ -33,6 +33,7 @@
 #include "i_cds_packet.h"
 #include "cds_reg_service.h"
 #include "wma_types.h"
+#include "wma_frame_inject.h"
 #include "wlan_hdd_main.h"
 #include "wlan_hdd_power.h"
 #include "wlan_hdd_tsf.h"
@@ -1366,6 +1367,13 @@ QDF_STATUS cds_close(struct wlan_objmgr_psoc *psoc)
 	wlan_psoc_set_dp_handle(psoc, NULL);
 
 	cds_shutdown_notifier_purge();
+
+	/*
+	 * Tear down the frame-injection worker unconditionally: wma_close() is
+	 * skipped entirely when needShutdown is set (failed SSR), which would
+	 * otherwise leave a work item queued on system_wq across module unload.
+	 */
+	wma_inject_deinit();
 
 	if (true == wma_needshutdown()) {
 		cds_err("Failed to shutdown wma");
