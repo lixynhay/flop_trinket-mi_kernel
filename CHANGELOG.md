@@ -9,6 +9,74 @@
 
 Пока пусто.
 
+## [v7-nethunter-beta] — 2026-12-07
+
+**Инъекция Wi-Fi кадров.** В `mac80211` применён NetHunter-патч: кадры можно
+слать из monitor-интерфейса (`aireplay-ng`, `mdk4`, `hcxdumptool`), не
+отключая штатный Wi-Fi, и менять канал monitor-интерфейса при поднятом обычном
+интерфейсе. Конфиг не менялся: KSU и NoKSU собраны теми же defconfig, что в v6,
+и прошли `gate_check.sh` целиком.
+
+Патч взят из
+[`caturpamunqkas/kernel-miatoll-nethunter`](https://github.com/caturpamunqkas/kernel-miatoll-nethunter)
+(`patches/4.14/add-wifi-injection.patch`, писался под 4.14.336) и адаптирован
+под 4.14.357. Смещения в хунках большие, поэтому применено
+`patch -p1 --fuzz=3`, а не `git apply`; все хунки легли без `FAILED`, код в
+них семантически совпадает с upstream.
+
+### Added
+
+- **Инъекция кадров в monitor mode** (`net/mac80211/tx.c`): кадры из
+  monitor-интерфейса помечаются `IEEE80211_TX_CTL_INJECTED` — для них
+  отключается `NO_ACK`-ожидание, пропускается перенумерация sequence-номеров
+  в `ieee80211_tx_h_sequence`, а в `ieee80211_xmit` не перезаписывается
+  QoS-заголовок.
+- **Смена канала monitor-интерфейса при поднятом обычном интерфейсе**
+  (`net/mac80211/cfg.c`): из `ieee80211_set_monitor_channel` убрано условие
+  `local->open_count == local->monitors`.
+- **Снят `-EBUSY`** в `cfg80211_set_monitor_channel`
+  (`net/wireless/chan.c`) при наличии non-monitor интерфейса.
+- **Инъекция для USB-драйверов** `rtl8187` (`rtl818x/rtl8187/dev.c`) и
+  `zd1211rw` (`zdas/zd1211rw/zd_mac.c`). В текущем конфиге
+  `CONFIG_RTL8187`/`CONFIG_ZD1211RW` выключены, поэтому их код не
+  компилируется — изменения носят задел на будущее и на сборку не влияют.
+- Раздел про инъекцию в `README.md` (`aireplay-ng --test`), строка в таблице
+  фич, ограничение про mac80211-драйверы и credit на источник патча.
+
+### Changed
+
+- **Линковка — GNU `ld`, а не LLD.** Первый прогон с `ld.lld` дал `vmlinux`
+  на ~900 КБ больше при идентичном конфиге: рост целиком в `.strtab`
+  (+635 КБ, имена символов ELF, в рантайм не грузятся) и `.rodata` (+272 КБ).
+  Перелинковка `aarch64-linux-gnu-ld` 2.47 дала `vmlinux` ровно как в v6
+  (54 098 736 B для KSU), `.text` совпадает байт-в-байт.
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` обновлены до
+  `v7` / `versionCode=7`.
+- Модули `.ko` собираются отдельно под каждый вариант, как в v6: при
+  `CONFIG_MODULE_SIG=y` у сборок свой signing key, поэтому `.ko` из KSU и
+  NoKSU побайтово различаются.
+
+### Fixed
+
+- Ничего функционального не ломалось; правок в существующей логике нет, кроме
+  перечисленных выше снятых ограничений mac80211.
+
+### Verified
+
+- Оба варианта: `ALL GATES PASSED` — DTB/DTBO валидны (`msm-id` 394,
+  `board-id` 34), vermagic всех 17 модулей = `4.14.357`, 7 built-in Wi-Fi
+  драйверов на месте, `88XXau.ko`/`8188eu.ko` присутствуют.
+- Патч вкомпилирован: `cfg80211_set_monitor_channel` 121 → 104 инструкций
+  (убрана проверка `-EBUSY`), `ieee80211_xmit` 72 → 76 (добавлен guard
+  monitor-режима); символы сдвинулись, `.text` по размеру не изменился.
+- Паритет конфигов KSU↔NoKSU: различаются только 15 символов `CONFIG_KSU*`,
+  лишних опций в NoKSU нет. Конфиги побайтово совпадают с `resolved.config`
+  из v6.
+- Артефакты: KSU — `vmlinux` 54 098 736 B, `Image.gz-dtb` 18 628 225 B;
+  NoKSU — `vmlinux` 53 803 368 B, `Image.gz-dtb` 18 566 427 B.
+- ZIP-архивы проходят `unzip -t`, содержат по 17 `.ko`; образ внутри ZIP
+  совпадает по sha256 с артефактом сборки.
+
 ## [v6-nethunter-beta] — 2026-12-07
 
 Ядро теперь выпускается в двух вариантах — **KSU** (со встроенным KernelSU
@@ -158,6 +226,8 @@ ZRAM + ZSWAP, WireGuard, USB Ethernet, BadUSB. Обе сборки сделан�
 - `arm64: dts: qcom: trinket`: убраны ссылки на несуществующие `cdc_dmic`
   GPIO.
 
+[v7-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v7-nethunter-beta
+[v6-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v6-nethunter-beta
 [v5-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v5-nethunter-beta
 [v4-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v4-nethunter-beta
 [v3-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v3-nethunter-beta
