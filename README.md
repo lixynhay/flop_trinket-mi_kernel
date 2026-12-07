@@ -187,6 +187,15 @@ su -c 'grep -E "88XXau|8188eu" /proc/modules'
 
 Ожидаемый вывод — две строки с именами модулей.
 
+Встроенный Wi-Fi (v9+) — отдельный модуль `wlan`:
+
+```sh
+su -c 'grep "^wlan " /proc/modules'          # пусто = драйвер не загрузился
+su -c 'grep -c " hdd_" /proc/kallsyms'       # >0 = qcacld работает
+```
+
+Если `wlan` не загружен — Wi-Fi не будет вообще; запустите `recover_wifi.sh`.
+
 ### Что говорит ядро?
 
 ```sh
@@ -421,7 +430,13 @@ bash gate_check.sh
 - две базовые DTB с `msm-id 394` и `__symbols__`;
 - валидность `dtbo.img` (magic `d7b7ab1e`, `board-id 34`);
 - совпадение vermagic всех `.ko` с `UTS_RELEASE`;
-- наличие встроенных драйверов в `vmlinux`.
+- наличие встроенных драйверов в `vmlinux`;
+- **Gate 4** — USB Gadget Arsenal: все `CONFIG_USB_CONFIGFS_*` `=y`, объекты
+  функций собраны, `fsg_bind`/`rndis_bind`/`ecm_bind`/`geth_bind`/`acm_bind`/
+  `gser_bind`/`hidg_bind` встроены;
+- **Gate 5** — monitor mode: `CONFIG_QCA_CLD_WLAN=m`, наличие `wlan.ko`,
+  символ `wma_inject_frame_via_vdev` определён, monitor не скомпилирован
+  «наружу», vermagic модуля совпадает с ядром.
 
 Ожидаемый результат — `ALL GATES PASSED`.
 
@@ -457,7 +472,8 @@ GNU Make         4.4.1
 | `drivers/` | Драйверы. Наши: `net/wireless/{mediatek/mt76, realtek/rtl8812au, realtek/rtl8188eus}`, `net/wireguard`, `kernelsu` |
 | `arch/arm64/configs/vendor/` | `trinket_defconfig` (KSU), `trinket_defconfig_noksu` (NoKSU, + симлинк `trinket_noksu_defconfig`) + фрагменты `xiaomi-trinket`, `unified`, `ginkgo`, `laurel_sprout` |
 | `arch/arm64/boot/dts/xiaomi/` | DTS/DTBO: `ginkgo/`, `laurel_sprout/`, `*-overlay.dts`, `qcom-base/` |
-| `gate_check.sh` | Статические гейты после сборки |
+| `gate_check.sh` | Статические гейты после сборки (0–5) |
+| `docs/MONITOR-MODE-TESTERS.md` | Инструкция по monitor mode / инъекции на WCN3990 |
 | `CONTRIBUTING.md`, `CHANGELOG.md` | Гайд для контрибьюторов и история версий |
 
 Готовые сборки и метаданные **в git не хранятся** — они публикуются в
@@ -491,7 +507,8 @@ FlopKernel_NetHunter_willow_v9_{KSU,NoKSU}.zip
 │   ├── enable_monitor.sh     # управление con_mode (WCN3990)
 │   ├── recover_wifi.sh       # восстановление Wi-Fi
 │   ├── usb_arsenal.sh        # переключение USB-гаджета (configfs)
-│   ├── system/lib/modules/   # 17 .ko
+│   ├── MONITOR-TESTERS.md    # инструкция по monitor mode
+│   ├── system/lib/modules/   # 18 .ko (включая wlan.ko)
 │   ├── system/lib/firmware/  # 40 файлов прошивок
 │   └── vendor/firmware/      # те же 40 (для ueventd)
 ├── tools/                    # busybox, magiskboot, ak3-core.sh (AnyKernel3)
@@ -522,9 +539,16 @@ FlopKernel_NetHunter_willow_v9_{KSU,NoKSU}.zip
 |---|---|---|
 | `CONFIG_88XXAU=m` | `88XXau.ko` | RTL8812AU / 8814AU / 8821AU |
 | `CONFIG_RTL8188EU=m` | `8188eu.ko` | RTL8188EUS / ETV |
+| `CONFIG_QCA_CLD_WLAN=m` | `wlan.ko` | встроенный **WCN3990** (qcacld-3.0) |
 
-Оба собраны модулями, потому что при `=y` конфликтуют по общим символам
-`rtw_*`. Дублирующиеся `EXPORT_SYMBOL` из `rtl8188eus` удалены.
+`88XXau` и `8188eu` собраны модулями, потому что при `=y` конфликтуют по общим
+символам `rtw_*`. Дублирующиеся `EXPORT_SYMBOL` из `rtl8188eus` удалены.
+
+`wlan.ko` (v9+) — отдельная история: он модулем не из-за конфликта, а чтобы
+monitor mode и инъекцию можно было патчить **без перепрошивки boot**. Плата за
+это: если модуль не загрузится, Wi-Fi не работает вообще — в ядре драйвера нет.
+См. [`docs/MONITOR-MODE-TESTERS.md`](docs/MONITOR-MODE-TESTERS.md) и
+`recover_wifi.sh`.
 
 ### Прошивки
 
@@ -585,6 +609,15 @@ fastboot flash dtbo artifacts/dtbo.img
   `rtl8192cu`, `rtl8xxxu`) требуют перепрошивки ядра — заменой `.ko` их не
   добавить.
 - Monitor mode не включается автоматически — нужен ручной `iw ... set type monitor`.
+- **WCN3990 (встроенный Wi-Fi) — только 2.4 ГГц.** Прошивка объявляет
+  `BandCapability=1`, каналы 5 ГГц недоступны.
+- **`con_mode` на WCN3990 переключается только на загрузке.** Запись — полный
+  teardown/rebuild драйвера; при живом Android Wi-Fi прошивка падает. Включение
+  живёт в `post-fs-data.sh`, а не в `service.sh`.
+- **В v9 без `wlan.ko` Wi-Fi не работает вообще** — драйвер qcacld не встроен в
+  ядро. При сбое загрузки модуля: `recover_wifi.sh` → перепрошивка ZIP →
+  бэкап boot.
+- Инъекция на WCN3990 **не проверена на железе** (blind build).
 - Инъекция работает для драйверов на mac80211 (`rtl8xxxu`, `rt2800usb`,
   `ath9k_htc`, `mt76*`). `88XXau`/`8188eu` — standalone-драйверы со своей
   поддержкой monitor/injection.
@@ -605,6 +638,10 @@ fastboot flash dtbo artifacts/dtbo.img
 - **[linux-firmware](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git)** — прошивки.
 - **[Kali NetHunter](https://www.kali.org/docs/nethunter/)** — вдохновение и целевая платформа.
 - **[kernel-miatoll-nethunter](https://github.com/caturpamunqkas/kernel-miatoll-nethunter)** — mac80211 packet-injection patch (4.14).
+- **[ex18a/qcacld-monitor-injection](https://github.com/ex18a/qcacld-monitor-injection)** — рабочий патч monitor mode + инъекции для **WCN3990 / qcacld-3.0** (MIT). Основа `wma_frame_inject.c` и `hdd_mon_hard_start_xmit()` в v9.
+- **[flesh91/ticwatch-pro5-nethunter](https://github.com/flesh91/ticwatch-pro5-nethunter)** — независимая проверка monitor mode и инъекции на WCN3990 (TicWatch Pro 5); отчёты о поведении `con_mode` и о том, что live-переключение роняет прошивку.
+- **[kimocoder/qualcomm_android_monitor_mode](https://github.com/kimocoder/qualcomm_android_monitor_mode)** — документация по `con_mode=4` для QCACLD на Android.
+- **[Wael Hasnaoui](https://medium.com/h7w/they-said-packet-injection-on-qcacld-3-0-was-impossible-i-proved-them-wrong-588fa55ee702)** — первое публичное доказательство инъекции на QCACLD-3.0.
 
 ---
 
@@ -623,6 +660,10 @@ fastboot flash dtbo artifacts/dtbo.img
   (см. `linux-firmware`).
 - Драйверы `rtl8812au` и `rtl8188eus` — производные от кода Realtek,
   распространяются под GPLv2 с сохранением copyright Realtek.
+- Патч инъекции для qcacld-3.0 (`wma_frame_inject.c`, правки `wlan_hdd_main.c`)
+  основан на [ex18a/qcacld-monitor-injection](https://github.com/ex18a/qcacld-monitor-injection),
+  распространяемом под **MIT**. Copyright (c) ex18a, MIT License — уведомление
+  сохранено в шапке `core/wma/src/wma_frame_inject.c`.
 
 Ядро предоставляется **как есть**, без каких-либо гарантий. Вы прошиваете
 устройство на свой риск.

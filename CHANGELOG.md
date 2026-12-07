@@ -50,6 +50,31 @@ teardown/rebuild драйвера (`pld_idle_shutdown` → restart). Если An
   `versionCode=9`.
 - `vmlinux` уменьшился на ~3.5 МБ: qcacld больше не встроен в ядро.
 
+### Fixed
+
+- **Портирование патча на qcacld 5.2.022.12B.** Исходный патч писался под другую
+  версию, пришлось поправить три места:
+  - `adapter->session_id` → `adapter->vdev_id` (в этой версии поле переименовано);
+  - заголовок перенесён в `inc/`, а не `core/wma/inc/`: второй каталог **не
+    входит в include-путь** сборки, иначе `fatal error: wma_frame_inject.h file
+    not found`;
+  - `struct hdd_minimal_radiotap_header` объявлен локально — подключение
+    `<net/ieee80211_radiotap.h>` конфликтует по `IEEE80211_CHAN_*` с макросами,
+    приходящими через `wma.h`.
+- **Скрытый vdev создаётся в process-context**, в `__hdd_mon_open()`, а не в
+  `ndo_start_xmit()`: последний выполняется в atomic-контексте, где нельзя
+  вызывать `hdd_open_adapter()` (он берёт RTNL).
+- **Защита от live-переключения.** `enable_monitor.sh` отказывается менять
+  `con_mode` при `sys.boot_completed=1`, если не передан явный `--live`. Это
+  прямое следствие того, что живая смена режима роняет прошивку WCN3990.
+
+### Notes
+
+- Патч инъекции основан на
+  [ex18a/qcacld-monitor-injection](https://github.com/ex18a/qcacld-monitor-injection)
+  (**MIT**). Уведомление об авторских правах сохранено в шапках
+  `core/wma/src/wma_frame_inject.c` и `inc/wma_frame_inject.h`.
+
 ### Verified
 
 - Оба варианта: `ALL GATES PASSED`, включая Gate 5.
