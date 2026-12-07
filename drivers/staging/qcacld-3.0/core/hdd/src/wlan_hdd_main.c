@@ -30,6 +30,22 @@
 #include <wlan_hdd_includes.h>
 #include <cds_api.h>
 #include <cds_sched.h>
+#include <linux/if_arp.h>
+#include "wma_frame_inject.h"
+
+/*
+ * Minimal radiotap header layout. NOT including
+ * <net/ieee80211_radiotap.h>: its IEEE80211_CHAN_* macros collide with
+ * differently-valued ones pulled in transitively via wma.h.
+ */
+struct hdd_minimal_radiotap_header {
+	uint8_t it_version;
+	uint8_t it_pad;
+	__le16 it_len;
+	__le32 it_present;
+};
+
+static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx);
 #include <linux/cpu.h>
 #include <linux/etherdevice.h>
 #include <linux/firmware.h>
@@ -2661,6 +2677,23 @@ static int __hdd_mon_open(struct net_device *dev)
 	if (!ret)
 		ret = hdd_enable_monitor_mode(dev);
 
+	/*
+	 * Monitor mode was RX-only: nothing ever brought the netdev carrier
+	 * up or woke its TX queues. Needed now that wlan_mon_drv_ops has an
+	 * ndo_start_xmit (frame injection).
+	 */
+	if (!ret)
+		wlan_hdd_netif_queue_control(adapter,
+			WLAN_START_ALL_NETIF_QUEUE_N_CARRIER,
+			WLAN_CONTROL_PATH);
+
+	/*
+	 * Pre-create the hidden injection vdev here, in process context, so
+	 * ndo_start_xmit (atomic) never has to allocate it.
+	 */
+	if (!ret)
+		hdd_inject_get_tx_vdev_id(hdd_ctx);
+
 	if (!ret) {
 		hdd_set_current_throughput_level(hdd_ctx,
 						 PLD_BUS_WIDTH_VERY_HIGH);
@@ -4862,11 +4895,104 @@ static const struct net_device_ops wlan_drv_ops = {
 };
 
 #ifdef FEATURE_MONITOR_MODE_SUPPORT
-/* Monitor mode net_device_ops, doesnot Tx and most of operations. */
+/* Cached vdev_id of the hidden injection-only STA adapter, -1 if absent. */
+static int g_hdd_inject_tx_vdev_id = -1;
+
+/**
+ * hdd_inject_get_tx_vdev_id() - get (creating on first call) a real,
+ * fully-initialized non-monitor vdev used to tag injected frames
+ *
+ * Firmware drops mgmt TX tagged with a monitor-type vdev. Hand-rolling a vdev
+ * via raw WMI calls crashes the firmware (skips the real vdev lifecycle), so
+ * this reuses the driver's own hdd_open_adapter()/hdd_start_adapter() path --
+ * the same one that creates wlan1/p2p0 at boot. The netdev is never brought
+ * up and carries no normal traffic.
+ *
+ * Must be called from process context (it can take RTNL).
+ *
+ * Return: vdev id, or -1 on failure
+ */
+static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx)
+{
+	struct hdd_adapter *inj_adapter;
+	uint8_t *mac_addr;
+
+	if (g_hdd_inject_tx_vdev_id >= 0)
+		return g_hdd_inject_tx_vdev_id;
+
+	mac_addr = wlan_hdd_get_intf_addr(hdd_ctx, QDF_STA_MODE);
+	if (!mac_addr) {
+		hdd_err("wma_inject: no free MAC address for injection adapter");
+		return -1;
+	}
+
+	inj_adapter = hdd_open_adapter(hdd_ctx, QDF_STA_MODE, "wlan_inj%d",
+				       mac_addr, NET_NAME_UNKNOWN, false);
+	if (!inj_adapter) {
+		hdd_err("wma_inject: hdd_open_adapter failed");
+		wlan_hdd_release_intf_addr(hdd_ctx, mac_addr);
+		return -1;
+	}
+
+	if (hdd_start_adapter(inj_adapter)) {
+		hdd_err("wma_inject: hdd_start_adapter failed");
+		return -1;
+	}
+
+	g_hdd_inject_tx_vdev_id = inj_adapter->vdev_id;
+	hdd_debug("wma_inject: injection tx vdev ready, vdev_id=%d",
+		  g_hdd_inject_tx_vdev_id);
+	return g_hdd_inject_tx_vdev_id;
+}
+
+/**
+ * hdd_mon_hard_start_xmit() - inject a raw 802.11 frame from monitor iface
+ * @skb: frame including its radiotap header (AF_PACKET/SOCK_RAW on this dev)
+ * @dev: the monitor-mode net_device
+ *
+ * Return: always NETDEV_TX_OK
+ */
+static netdev_tx_t hdd_mon_hard_start_xmit(struct sk_buff *skb,
+					   struct net_device *dev)
+{
+	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+	void *wma_handle = cds_get_context(QDF_MODULE_ID_WMA);
+	struct hdd_minimal_radiotap_header *rtap;
+	uint32_t rtap_len;
+	int tx_vdev_id;
+
+	if (!wma_handle || skb->len < sizeof(*rtap))
+		goto drop;
+
+	rtap = (struct hdd_minimal_radiotap_header *)skb->data;
+	rtap_len = qdf_le16_to_cpu(rtap->it_len);
+	if (rtap_len >= skb->len)
+		goto drop;
+
+	tx_vdev_id = g_hdd_inject_tx_vdev_id;
+	if (tx_vdev_id < 0) {
+		/* Not pre-created (e.g. monitor iface opened before mode set) */
+		hdd_err_rl("wma_inject: no tx vdev (adapter=%s)",
+			   adapter->dev->name);
+		goto drop;
+	}
+
+	wma_inject_frame_via_vdev(wma_handle, (uint8_t)tx_vdev_id,
+				  skb->data + rtap_len, skb->len - rtap_len);
+
+drop:
+	kfree_skb(skb);
+	return NETDEV_TX_OK;
+}
+
+/* Monitor mode net_device_ops. RX-only upstream; ndo_start_xmit added for
+ * frame injection via hdd_mon_hard_start_xmit() above.
+ */
 static const struct net_device_ops wlan_mon_drv_ops = {
 	.ndo_open = hdd_mon_open,
 	.ndo_stop = hdd_stop,
 	.ndo_get_stats = hdd_get_stats,
+	.ndo_start_xmit = hdd_mon_hard_start_xmit,
 };
 
 #ifdef WLAN_FEATURE_TSF_PTP
@@ -8002,6 +8128,22 @@ QDF_STATUS hdd_start_all_adapters(struct hdd_context *hdd_ctx)
 
 	hdd_for_each_adapter_dev_held_safe(hdd_ctx, adapter, next_adapter,
 					   dbgid) {
+#ifdef FEATURE_MONITOR_MODE_SUPPORT
+		/*
+		 * The hidden injection vdev never brings its netdev up, so the
+		 * hdd_is_interface_up() gate below would skip it on every SSR and
+		 * injection would stay dead until reboot. Revive it explicitly.
+		 */
+		if (g_hdd_inject_tx_vdev_id >= 0 && adapter->dev &&
+		    !strncmp(adapter->dev->name, "wlan_inj", 8)) {
+			hdd_start_adapter(adapter);
+			g_hdd_inject_tx_vdev_id = adapter->vdev_id;
+			hdd_debug("[SSR] revived injection vdev, vdev_id=%d",
+				  g_hdd_inject_tx_vdev_id);
+			hdd_adapter_dev_put_debug(adapter, dbgid);
+			continue;
+		}
+#endif
 		if (!hdd_is_interface_up(adapter) &&
 		    adapter->device_mode != QDF_NDI_MODE) {
 			hdd_adapter_dev_put_debug(adapter, dbgid);

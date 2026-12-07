@@ -9,6 +9,68 @@
 
 Пока пусто.
 
+## [v9-nethunter-beta] — 2026-12-07
+
+**Monitor mode и инъекция на встроенном WCN3990.** Встроенный Wi-Fi
+(Redmi Note 8/8T, `qcacld-3.0`) теперь умеет работать в monitor mode и слать
+management-кадры. Драйвер вынесен в модуль `wlan.ko` и пропатчен.
+
+Ключевое ограничение: **`con_mode` переключается только на загрузке.** Запись
+`/sys/module/wlan/parameters/con_mode` — не флаг, а полный синхронный
+teardown/rebuild драйвера (`pld_idle_shutdown` → restart). Если Android Wi-Fi
+уже поднят, прошивка WCN3990 падает; иногда лечится только перезагрузкой.
+Это подтверждено независимо на двух устройствах с этим чипом.
+
+### Added
+
+- **`CONFIG_QCA_CLD_WLAN=m`** — qcacld-3.0 собирается как `wlan.ko` вместо
+  встроенного в ядро драйвера. Позволяет менять/патчить драйвер без перепрошивки
+  boot.
+- **Патч инъекции** (`core/wma/src/wma_frame_inject.c`): mgmt-кадры уходят через
+  `wmi_mgmt_unified_cmd_send` от имени скрытого STA-vdev, созданного штатным
+  `hdd_open_adapter()`/`hdd_start_adapter()`. Прошивка молча дропает mgmt-TX с
+  monitor-vdev, поэтому нужен именно скрытый vdev.
+- **`wlan_mon_drv_ops.ndo_start_xmit`** — у monitor-интерфейса появился TX-путь;
+  раньше его не было («doesnot Tx» в коде драйвера).
+- **`enable_monitor.sh`** — управление `con_mode`: `boot`/`on`/`off`/`status`/
+  `persist on|off`. Запись в фоне с таймаутом 45 с (запись умеет висеть в
+  uninterruptible sleep), без `ip link down` перед записью.
+- **`post-fs-data.sh`** — ранняя точка: грузит `wlan.ko` и применяет monitor
+  **до** старта `system_server`/`WifiService`.
+- **`recover_wifi.sh`** — восстановление: диагностика, сброс `con_mode`,
+  повторный `insmod`, перезапуск Wi-Fi. Ничего не удаляет по умолчанию.
+- **Gate 5** в `gate_check.sh`: проверяет `=m`, наличие `wlan.ko`, символ
+  `wma_inject_frame_via_vdev`, vermagic модуля и что monitor не скомпилирован
+  «наружу».
+- **`docs/MONITOR-MODE-TESTERS.md`** — инструкция для тестеров.
+
+### Changed
+
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` → `v9` /
+  `versionCode=9`.
+- `vmlinux` уменьшился на ~3.5 МБ: qcacld больше не встроен в ядро.
+
+### Verified
+
+- Оба варианта: `ALL GATES PASSED`, включая Gate 5.
+- `wlan.ko` = 5 836 224 B, vermagic `4.14.357 SMP preempt mod_unload modversions
+  aarch64`, `wma_inject_frame_via_vdev` определён (`T`), не undefined.
+- `strings wlan.ko` не содержит `Monitor mode not supported` → monitor
+  скомпилирован.
+- В `vmlinux` нет ни одного символа qcacld — подтверждает, что драйвер живёт
+  только в модуле.
+- ZIP-архивы проходят `unzip -t`, содержат 18 `.ko` (включая `wlan.ko`) и все
+  скрипты.
+
+### Known issues
+
+- **Только 2.4 ГГц** — прошивка объявляет `BandCapability=1`.
+- **Live-переключение `con_mode` ненадёжно** — меньше половины попыток проходят
+  чисто; для тестов только «записать → ребут».
+- **Без `wlan.ko` Wi-Fi не работает вообще**: в v9 драйвера в ядре нет.
+  При сбое загрузки модуля — `recover_wifi.sh`, перепрошивка ZIP или бэкап boot.
+- Инъекция не проверена на реальном устройстве (blind build).
+
 ## [v8-nethunter-beta] — 2026-12-07
 
 **USB Gadget Arsenal.** Ядро теперь умеет притворяться не только клавиатурой и
@@ -276,6 +338,7 @@ ZRAM + ZSWAP, WireGuard, USB Ethernet, BadUSB. Обе сборки сделан�
 - `arm64: dts: qcom: trinket`: убраны ссылки на несуществующие `cdc_dmic`
   GPIO.
 
+[v9-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v9-nethunter-beta
 [v8-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v8-nethunter-beta
 [v7-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v7-nethunter-beta
 [v6-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v6-nethunter-beta

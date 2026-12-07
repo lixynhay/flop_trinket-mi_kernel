@@ -290,6 +290,65 @@ fi
 
 echo
 echo "=============================================================="
+echo " Gate 5: qcacld monitor mode (wlan.ko module)"
+echo "=============================================================="
+QCA_CFG="$OUT/.config"
+if [ -f "$QCA_CFG" ]; then
+  if grep -qx 'CONFIG_QCA_CLD_WLAN=m' "$QCA_CFG"; then
+    ok "config: CONFIG_QCA_CLD_WLAN=m"
+  elif grep -qx 'CONFIG_QCA_CLD_WLAN=y' "$QCA_CFG"; then
+    info "config: CONFIG_QCA_CLD_WLAN=y (built-in; monitor works, injection does not)"
+  else
+    bad "config: CONFIG_QCA_CLD_WLAN not enabled"
+  fi
+  if grep -qx 'CONFIG_FEATURE_MONITOR_MODE_SUPPORT=y' "$QCA_CFG"; then
+    ok "config: FEATURE_MONITOR_MODE_SUPPORT (profile default)"
+  fi
+else
+  bad "skipped: $QCA_CFG missing"
+fi
+
+WLAN_KO="$OUT/drivers/staging/qcacld-3.0/wlan.ko"
+if [ -f "$WLAN_KO" ]; then
+  ok "module: wlan.ko ($(stat -c%s "$WLAN_KO") bytes)"
+
+  if nm "$WLAN_KO" 2>/dev/null | grep -qw 'wma_inject_frame_via_vdev'; then
+    ok "module: wma_inject_frame_via_vdev defined (injection patch applied)"
+  else
+    bad "module: wma_inject_frame_via_vdev MISSING (injection patch not applied)"
+  fi
+
+  if nm -u "$WLAN_KO" 2>/dev/null | grep -qw 'wma_inject_frame_via_vdev'; then
+    bad "module: wma_inject_frame_via_vdev is UNDEFINED"
+  fi
+
+  if strings "$WLAN_KO" 2>/dev/null | grep -q 'Monitor mode not supported'; then
+    bad "module: monitor support compiled OUT (#else branch present)"
+  else
+    ok "module: monitor mode compiled in"
+  fi
+
+  VM_KO=$(modinfo "$WLAN_KO" 2>/dev/null | awk '/^vermagic:/{print $2}')
+  UTS=$(cat "$OUT/include/generated/utsrelease.h" 2>/dev/null | sed 's/.*"\(.*\)".*/\1/')
+  if [ -n "$VM_KO" ] && [ "$VM_KO" = "$UTS" ]; then
+    ok "module: vermagic matches kernel ($UTS)"
+  else
+    bad "module: vermagic mismatch (ko=$VM_KO kernel=$UTS)"
+  fi
+else
+  info "module: no wlan.ko (driver built-in)"
+fi
+
+if [ -f "$OUT/vmlinux" ]; then
+  if nm "$OUT/vmlinux" 2>/dev/null | grep -qw 'hdd_open_adapter'; then
+    info "vmlinux: qcacld symbols present (built-in)"
+  else
+    ok "vmlinux: qcacld absent, driver lives in wlan.ko"
+  fi
+fi
+
+echo
+echo "=============================================================="
 if [ "$fail" -eq 0 ]; then
   echo " RESULT: ALL GATES PASSED"
 else
