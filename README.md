@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/lixynhay/flop_trinket-mi_kernel?include_prereleases&label=release&color=2f81f7)](https://github.com/lixynhay/flop_trinket-mi_kernel/releases)
 [![Kernel](https://img.shields.io/badge/kernel-4.14.357-orange)](https://github.com/lixynhay/flop_trinket-mi_kernel)
-[![Status](https://img.shields.io/badge/status-beta%20%7C%20blind%20build-red)](#-важно-blind-build)
+[![Status](https://img.shields.io/badge/status-beta%20%7C%20blind%20build-red)](#blind-build)
 [![Device](https://img.shields.io/badge/device-ginkgo%20%7C%20willow-success)](#-совместимость)
 [![License](https://img.shields.io/badge/license-GPL--2.0-blue)](#-лицензия)
 
@@ -16,7 +16,7 @@ MediaTek / Realtek / Ralink / Atheros — чтобы воткнуть USB-сви
 
 ---
 
-## ⚠️ Важно: Blind Build
+## Blind Build
 
 **У автора нет физического устройства.** Сборка не тестировалась на реальном
 железе и публикуется как beta для тестеров.
