@@ -1,0 +1,108 @@
+site_name: FlopKernel NetHunter
+site_description: Linux 4.14.357 kernel for Xiaomi Redmi Note 8 / 8T (ginkgo/willow)
+site_url: https://lixynhay.github.io/flop_trinket-mi_kernel/
+repo_url: https://github.com/lixynhay/flop_trinket-mi_kernel
+repo_name: lixynhay/flop_trinket-mi_kernel
+edit_uri: ""
+
+docs_dir: docs
+site_dir: site
+
+# Legacy files kept for the packaging scripts and README; not part of the site.
+exclude_docs: |
+  MONITOR-MODE-TESTERS.md
+  BUILD-BENCHMARKS.md
+
+theme:
+  name: material
+  language: ru
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Светлая тема
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Тёмная тема
+  features:
+    - navigation.tracking
+    - navigation.top
+    - navigation.sections
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+  icon:
+    repo: fontawesome/brands/github
+
+nav:
+  - index.md
+  - build.md
+  - features.md
+  - testing.md
+  - security.md
+  - benchmarks.md
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: ru
+          default: true
+          name: Русский
+          build: true
+          nav_translations:
+            index.md: Главная
+            build.md: Сборка
+            features.md: Возможности
+            testing.md: Тестирование
+            security.md: Безопасность
+            benchmarks.md: Бенчмарки
+        - locale: en
+          name: English
+          build: true
+          nav_translations:
+            index.md: Home
+            build.md: Build
+            features.md: Features
+            testing.md: Testing
+            security.md: Security
+            benchmarks.md: Benchmarks
+        - locale: uk
+          name: Українська
+          build: true
+          nav_translations:
+            index.md: Головна
+            build.md: Збірка
+            features.md: Можливості
+            testing.md: Тестування
+            security.md: Безпека
+            benchmarks.md: Бенчмарки
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/lixynhay/flop_trinket-mi_kernel
+
+copyright: GPLv2. Blind build — test at your own risk.
