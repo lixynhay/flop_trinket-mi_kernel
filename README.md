@@ -43,6 +43,7 @@ Magisk'ом). Root обязателен в обоих: без него не по
 | ✅ | **BadUSB / USB HID gadget** | `configfs` + `f_hid`, `/dev/hidg0` |
 | ✅ | **Прошивки в комплекте** | 40 файлов firmware для всех встроенных драйверов |
 | ✅ | **Vendor DTB схема** | `Image.gz-dtb` + `dtbo.img`, прошивается одним ZIP |
+| ✅ | **Packet Injection (NetHunter)** | Патч mac80211: инъекция кадров в monitor mode (`aireplay-ng`, `mdk4`) без отключения штатного Wi-Fi |
 
 ---
 
@@ -214,6 +215,11 @@ su -c 'iw dev'
 ```sh
 su -c 'iw dev wlan1 set type monitor && ip link set wlan1 up'
 ```
+
+Инъекция кадров (`aireplay-ng`, `mdk4`, `hcxdumptool`) работает без
+отключения штатного Wi-Fi: NetHunter-патч mac80211 снимает ограничения на
+смену канала при поднятом обычном интерфейсе и не перезаписывает
+QoS-заголовок у кадров, отправленных из monitor-интерфейса.
 
 ### Остальные подсистемы
 
@@ -522,6 +528,9 @@ fastboot flash dtbo artifacts/dtbo.img
   `rtl8192cu`, `rtl8xxxu`) требуют перепрошивки ядра — заменой `.ko` их не
   добавить.
 - Monitor mode не включается автоматически — нужен ручной `iw ... set type monitor`.
+- Инъекция работает для драйверов на mac80211 (`rtl8xxxu`, `rt2800usb`,
+  `ath9k_htc`, `mt76*`). `88XXau`/`8188eu` — standalone-драйверы со своей
+  поддержкой monitor/injection.
 - MIUI / HyperOS не поддерживаются.
 
 ---
@@ -538,6 +547,7 @@ fastboot flash dtbo artifacts/dtbo.img
 - **[AnyKernel3](https://github.com/osm0sis/AnyKernel3)** — [osm0sis](https://github.com/osm0sis).
 - **[linux-firmware](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git)** — прошивки.
 - **[Kali NetHunter](https://www.kali.org/docs/nethunter/)** — вдохновение и целевая платформа.
+- **[kernel-miatoll-nethunter](https://github.com/caturpamunqkas/kernel-miatoll-nethunter)** — mac80211 packet-injection patch (4.14).
 
 ---
 
