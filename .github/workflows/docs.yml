@@ -44,10 +44,10 @@ jobs:
       - name: Verify languages present
         run: |
           set -e
-          for p in site/index.html site/en/index.html site/ua/index.html; do
+          for p in site/index.html site/en/index.html site/uk/index.html; do
             test -f "$p" || { echo "missing $p"; exit 1; }
           done
-          echo "ru/en/ua entry pages present"
+          echo "ru/en/uk entry pages present"
 
       - name: Deploy to gh-pages
         uses: peaceiris/actions-gh-pages@v4

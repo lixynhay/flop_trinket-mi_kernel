@@ -17007,7 +17007,17 @@ static int hdd_change_adapter_mode(struct hdd_adapter *adapter,
 		 * framing. Restore the ethernet layout and install the station ops
 		 * explicitly instead of via hdd_set_station_ops(), which would
 		 * consult the (unchanged) global conparam.
+		 *
+		 * Release the monitor wakelock only if the live switch path took
+		 * it: a monitor iface switched while down never acquired it, and
+		 * the con_mode path owns a separate acquire/release pair.
 		 */
+		if (hdd_ctx->monitor_mode_wl_held) {
+			hdd_info("Release wakelock for monitor mode");
+			qdf_wake_lock_release(&hdd_ctx->monitor_mode_wakelock,
+					      WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+			hdd_ctx->monitor_mode_wl_held = false;
+		}
 		hdd_mon_restore_ether_setup(netdev);
 		hdd_set_managed_ops(netdev);
 	} else {
@@ -17103,6 +17113,7 @@ static int hdd_switch_to_monitor(struct hdd_adapter *adapter, bool iff_up)
 {
 	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 	struct net_device *dev = adapter->dev;
+	bool wl_held = false;
 	int errno;
 
 	hdd_enter_dev(dev);
@@ -17138,6 +17149,12 @@ static int hdd_switch_to_monitor(struct hdd_adapter *adapter, bool iff_up)
 		goto restore_station;
 	}
 
+	hdd_info("Acquire wakelock for monitor mode");
+	qdf_wake_lock_acquire(&hdd_ctx->monitor_mode_wakelock,
+			      WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+	hdd_ctx->monitor_mode_wl_held = true;
+	wl_held = true;
+
 	hdd_exit();
 	return 0;
 
@@ -17147,6 +17164,13 @@ restore_station:
 	 * vdev before failing, so tear down whatever is still registered: never
 	 * leave a MONITOR device_mode behind with a live vdev.
 	 */
+	if (wl_held || hdd_ctx->monitor_mode_wl_held) {
+		hdd_info("Release wakelock for monitor mode");
+		qdf_wake_lock_release(&hdd_ctx->monitor_mode_wakelock,
+				      WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+		hdd_ctx->monitor_mode_wl_held = false;
+	}
+
 	if (test_bit(SME_SESSION_OPENED, &adapter->event_flags)) {
 		hdd_stop_adapter(hdd_ctx, adapter);
 		hdd_deinit_adapter(hdd_ctx, adapter, true);
@@ -17279,10 +17303,20 @@ static int __wlan_hdd_cfg80211_change_iface(struct wiphy *wiphy,
 			/*
 			 * Coming from monitor mode the net_device still carries
 			 * radiotap framing; hdd_set_ap_ops() below only swaps the
-			 * ops, so the ethernet layout has to be restored here.
+			 * ops, so the ethernet layout has to be restored here. The
+			 * monitor wakelock is released alongside, but only if the live
+			 * switch path actually took it.
 			 */
-			if (adapter->device_mode == QDF_MONITOR_MODE)
+			if (adapter->device_mode == QDF_MONITOR_MODE) {
+				if (hdd_ctx->monitor_mode_wl_held) {
+					hdd_info("Release wakelock for monitor mode");
+					qdf_wake_lock_release(
+						&hdd_ctx->monitor_mode_wakelock,
+						WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+					hdd_ctx->monitor_mode_wl_held = false;
+				}
 				hdd_mon_restore_ether_setup(adapter->dev);
+			}
 
 			adapter->device_mode = new_mode;
 

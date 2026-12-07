@@ -2073,6 +2073,12 @@ struct hdd_context {
 	bool en_tcp_delack_no_lro;
 	bool force_rsne_override;
 	qdf_wake_lock_t monitor_mode_wakelock;
+	/*
+	 * Set when the live change_iface path takes monitor_mode_wakelock.
+	 * Every live-path release is gated on it: the con_mode/boot path owns
+	 * its own acquire/release pair and must not be released from here.
+	 */
+	bool monitor_mode_wl_held;
 	bool lte_coex_ant_share;
 	bool obss_scan_offload;
 	int sscan_pid;

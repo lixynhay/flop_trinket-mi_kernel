@@ -345,18 +345,103 @@ EXIT=0
 
 | Метрика | Значение |
 |---|---|
-| errors | **0** |
-| warnings | **0** |
-| `wlan.ko` | собран, 5 831 288 байт |
+| errors (qcacld + modules) | **0** |
+| warnings в hdd/ и в qcacld целиком | **0** |
+| warnings всего (modules.log) | 3, все в rtl8188eus и предсуществующие: rtw_cfgvendor.c:177 (x2), usb_halinit.c:287 |
+| wlan.ko | собран: out/drivers/staging/qcacld-3.0/wlan.ko, 5 831 560 байт |
 
-`-Wmissing-prototypes` активен в Kbuild - новые не-static функции
-(`hdd_mon_mode_ether_setup`, `hdd_mon_restore_ether_setup`,
-`hdd_set_managed_ops`, `hdd_set_mon_ops`, `hdd_enable_monitor_rx`) объявлены в
-`wlan_hdd_main.h`, предупреждений нет.
+Предупреждений по новому коду нет: `hdd_info()` в `cfg80211.c` уже
+использовался, новых non-static функций не появилось (добавлен только `bool`
+в существующую структуру), `-Wmissing-prototypes` не задет.
 
 ---
 
-## 9. Готовность
+## 9. Изменения NIT-1 (wakelock в live-пути)
 
-Код полный, собирается без ошибок и предупреждений. **Готово к ревью
-SecAuditor.** Требуется проверка на железе (blind build).
+Причина: `monitor_mode_wakelock` захватывался только в
+`hdd_driver_mode_change()` (`wlan_hdd_main.c:16682`) и освобождался в
+`hdd_stop_present_mode()` (`:16514`). Live-путь через `change_iface` его не
+трогал, поэтому при погашенном экране подсистема уходила в suspend и monitor
+RX терял кадры.
+
+### 9.1 `core/hdd/inc/wlan_hdd_main.h`
+
+Добавлено поле в `struct hdd_context`:
+
+| Строка | Содержимое |
+|---|---|
+| 2077-2081 | `bool monitor_mode_wl_held;` с комментарием |
+
+Причина: два из трёх мест release находятся вне `hdd_switch_to_monitor()`,
+локальная переменная туда не дотягивается. Флаг живёт столько же, сколько
+сам лок: `qdf_wake_lock_create()` в `hdd_context_init` (`:11671`),
+`qdf_wake_lock_destroy()` в `hdd_context_deinit` (`:9041`). `hdd_ctx`
+выделяется `kzalloc()` в `wiphy_new()`, поэтому флаг стартует в `false`.
+
+### 9.2 `core/hdd/src/wlan_hdd_cfg80211.c`
+
+| Строки | Изменение |
+|---|---|
+| 17116 | локальный `bool wl_held = false;` |
+| 17152-17156 | acquire после успешного `hdd_enable_monitor_rx()`, `monitor_mode_wl_held = true`, `wl_held = true` |
+| 17167-17172 | release в rollback (`restore_station`) под `if (wl_held \|\| hdd_ctx->monitor_mode_wl_held)` |
+| 17015-17020 | release в `hdd_change_adapter_mode()`, ветка `old_mode == QDF_MONITOR_MODE`, перед `hdd_mon_restore_ether_setup()` |
+| 17311-17317 | release в AP-ветке `__wlan_hdd_cfg80211_change_iface()` внутри `if (adapter->device_mode == QDF_MONITOR_MODE)` |
+
+Двойное условие в rollback нужно потому, что `wl_held` покрывает неудачный
+первый захват, а `monitor_mode_wl_held` — повторный `change_iface → monitor`,
+когда лок был взят предыдущим успешным вызовом.
+
+### 9.3 Почему release всегда под условием
+
+`qdf_wake_lock_release()` на невзятом локе — самостоятельный дефект:
+`__pm_relax()` на неактивном `wakeup_source` даёт warning. Если
+`hdd_start_adapter()` или `hdd_enable_monitor_rx()` падают, захват ещё не
+выполнен, и безусловный release в rollback был бы ошибкой. Поэтому оба флага
+проверяются перед вызовом, и `monitor_mode_wl_held` сбрасывается в `false`
+сразу после release.
+
+### 9.4 Отсутствие двойного release с boot-путём
+
+Проверено `grep` по всем 10 обращениям к `monitor_mode_wakelock` в дереве:
+
+- Boot acquire (`wlan_hdd_main.c:16682`) идёт после
+  `hdd_set_conparam(next_mode)` (`:16650`); boot release (`:16514`) выбирает
+  ветку по `curr_mode` из `hdd_get_conparam()` (`:16634`). Это путь
+  `con_mode`, он меняет глобальный conparam.
+- Live-путь conparam не меняет: `hdd_set_conparam()` вызывается только из
+  `16650, 16818, 16949, 17010, 17029`, ни одного вызова из `change_iface`.
+- `hdd_change_adapter_mode()` имеет ровно двух вызывающих (`17289`, `17356`),
+  оба внутри `__wlan_hdd_cfg80211_change_iface()`. Из boot-пути новый release
+  недостижим.
+- `hdd_context_deinit()` (`:9166`) отпускает лок только при
+  `conparam == MONITOR`. После live-переключения conparam остаётся MISSION,
+  поэтому пересечения нет. Следом `:9041` вызывает
+  `qdf_wake_lock_destroy()` → `wakeup_source_drop()` → `__pm_relax()`, что
+  безопасно и на активном локе.
+
+**Вывод:** двойного release нет, баланс acquire/release сохраняется на всех
+путях.
+
+### 9.5 Сборка после NIT-1
+
+| Метрика | Значение |
+|---|---|
+| errors (qcacld + modules) | **0** |
+| warnings в `hdd/` | **0** |
+| warnings всего | 3, все в `rtl8188eus` (предсуществующие) |
+| `wlan.ko` | 5 831 560 байт, md5 `eb256dc59bc922554862aaca751a5c13` |
+| Gate Symbols | `hdd_switch_to_monitor`, `hdd_enable_monitor_rx`, `hdd_mon_restore_ether_setup`, `hdd_set_mon_ops`, `hdd_nl_to_qdf_iface_type` — PRESENT |
+
+---
+
+## 10. Ограничения и что не проверено
+
+| Пункт | Статус |
+|---|---|
+| iff_up = false: monitor поднимается позже через __hdd_mon_open(), лок не берётся, флаг остаётся false | баланс acquire/release сохраняется, но RX в этом сценарии при погашенном экране по-прежнему не защищён; вне scope NIT-1, кандидат на v13 |
+| Повторный acquire при повторном change_iface - monitor | __pm_stay_awake() идемпотентен, счётчика нет |
+| Реальное поведение WCN3990 (уходит ли подсистема в suspend) | **не проверено**, blind build |
+| SSR во время удержания лока | статически: лок и флаг живут в hdd_context, teardown снимает лок через wakeup_source_drop |
+Сознательно не менялись: hdd_driver_mode_change, hdd_stop_present_mode,
+.config/defconfig, mac80211, KSU/SUSFS.
