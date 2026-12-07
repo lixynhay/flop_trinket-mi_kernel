@@ -12,20 +12,27 @@
 ## [v6-nethunter-beta] — 2026-12-07
 
 Ядро теперь выпускается в двух вариантах — **KSU** (со встроенным KernelSU
-Next + SUSFS) и **NoKSU** (чистое ядро под Magisk). Обе сборки сделаны с нуля
+Next + SUSFS) и **NoKSU** (без встроенного KSU, рут ставится Magisk'ом).
+Варианты **функционально идентичны**: те же драйверы, те же 40 прошивок,
+ZRAM + ZSWAP, WireGuard, USB Ethernet, BadUSB. Обе сборки сделаны с нуля
 (`rm -rf out` перед каждой) и прошли `gate_check.sh` целиком.
+
+> Root нужен **в обоих** вариантах: NetHunter-функции требуют прав на
+> `insmod` (`88XXau`/`8188eu`) и `iwconfig`/`iw`. NoKSU — это не «без рута»,
+> а «рут ставите сами».
 
 ### Added
 
-- **Вариант `NoKSU`** — отдельный конфиг
-  `arch/arm64/configs/vendor/trinket_noksu_defconfig`: все `CONFIG_KSU*` и
-  `CONFIG_KSU_SUSFS*` удалены. В `vmlinux` нет ни символов, ни строк
-  `ksu_`/`susfs_` (KSU: 324 символа, NoKSU: 0). Имя файла обязано
-  заканчиваться на `_defconfig` — make ищет базовый конфиг правилом
-  `%_defconfig`.
+- **Вариант `NoKSU`** — конфиг
+  `arch/arm64/configs/vendor/trinket_defconfig_noksu` плюс make-совместимый
+  симлинк `trinket_noksu_defconfig` (make ищет базовый конфиг правилом
+  `%_defconfig`, поэтому `trinket_defconfig_noksu` напрямую не находится).
+  Файл — **побайтовая копия** `trinket_defconfig` минус ровно 14 строк
+  `CONFIG_KSU*`; никаких других изменений. В `vmlinux` нет ни символов, ни
+  строк `ksu_`/`susfs_` (KSU: 324 символа, NoKSU: 0).
 - Раздел **«Выбор версии»** в `README.md`: какой вариант под какую версию
-  Android, как отличить сборки по `kallsyms` и почему нельзя ставить Magisk
-  поверх KSU (и наоборот).
+  Android, как отличить сборки по `kallsyms`, почему root обязателен в обоих
+  и почему нельзя ставить Magisk поверх KSU (и наоборот).
 - Отдельные ZIP-архивы: `FlopKernel_NetHunter_willow_v6_KSU.zip` и
   `FlopKernel_NetHunter_willow_v6_NoKSU.zip`.
 
@@ -34,6 +41,13 @@ Next + SUSFS) и **NoKSU** (чистое ядро под Magisk). Обе сбо�
 - `anykernel.sh` (`kernel.string`) и `modules/module.prop` обновлены до
   `v6` / `versionCode=6`; суффикс `-KSU` / `-NoKSU` в `version`.
 - `trinket_defconfig` не тронут — он остаётся базой для варианта KSU.
+
+### Not changed
+
+- Никаких рискованных твиков: WALT, тайминги памяти, губернаторы частот и
+  прочие оптимизации не добавлялись и не менялись. Без реального устройства
+  для тестов стабильность таких правок не гарантируется, поэтому конфиг
+  остаётся стандартным.
 
 ## [v5-nethunter-beta] — 2026-12-07
 

@@ -13,7 +13,8 @@
 Собрано с WireGuard, ZSWAP и полным набором драйверов MediaTek / Realtek /
 Ralink / Atheros — чтобы воткнуть USB-свисток и сразу получить `wlan1` в
 monitor mode, без пересборки ядра. Доступно два варианта: **KSU** (встроенный
-KernelSU Next + SUSFS) и **NoKSU** (чистое ядро под Magisk).
+KernelSU Next + SUSFS) и **NoKSU** (без встроенного KSU — рут ставится
+Magisk'ом). Root обязателен в обоих: без него не поднимутся Wi-Fi модули.
 
 ---
 
@@ -32,7 +33,7 @@ KernelSU Next + SUSFS) и **NoKSU** (чистое ядро под Magisk).
 
 | | Фича | Детали |
 |---|---|---|
-| ✅ | **Два варианта сборки** | `KSU` — со встроенным KernelSU Next + SUSFS; `NoKSU` — чистое ядро под Magisk |
+| ✅ | **Два варианта сборки** | `KSU` — со встроенным KernelSU Next + SUSFS; `NoKSU` — без KSU, рут через Magisk. Остальное идентично |
 | ✅ | **KernelSU Next + SUSFS v2.2.0** (вариант KSU) | Встроены в ядро, kprobes-хук, полный набор SUSFS-подфункций |
 | ✅ | **Wi-Fi драйверы** | MT7601U, MT76x0u, MT76x2u, RT2800USB, ATH9K_HTC, RTL8188CU/8192CU, RTL8XXXU |
 | ✅ | **Realtek как модули** | `88XXau` (RTL8812AU/8814AU/8821AU) и `8188eu` — автозагрузка через `service.sh` |
@@ -67,22 +68,29 @@ KernelSU Next + SUSFS) и **NoKSU** (чистое ядро под Magisk).
 - Разблокированный Bootloader (подпись Xiaomi не совпадёт с кастомным boot).
 - Recovery: **TWRP** или **OrangeFox**.
 - Root-менеджер: **KernelSU Next** (вариант KSU) или **Magisk** (вариант
-  NoKSU) — нужен для автозагрузки Wi-Fi модулей. Без root ядро загрузится, но
-  `88XXau`/`8188eu` не поднимутся.
+  NoKSU). Root **обязателен** для обеих сборок: NetHunter-функции требуют прав
+  на `insmod` (загрузка `88XXau`/`8188eu`) и `iwconfig`/`iw`. Без root ядро
+  загрузится, но Wi-Fi адаптер и NetHunter-тулзы работать не будут.
 - Для внешнего Wi-Fi: OTG-переходник и поддержка USB host.
 
 ---
 
 ## 🧭 Выбор версии
 
-Начиная с v6 ядро выпускается в двух вариантах. Они отличаются **только**
-наличием KernelSU Next + SUSFS: драйверы, WireGuard, ZSWAP, USB Ethernet и
-HID-gadget собраны одинаково.
+Начиная с v6 ядро выпускается в двух вариантах. Они **функционально
+идентичны**: те же драйверы, те же 40 прошивок, ZRAM + ZSWAP, WireGuard,
+USB Ethernet, BadUSB и автозагрузка `88XXau`/`8188eu`. Разница ровно одна —
+встроен ли KernelSU Next + SUSFS.
 
 | Вариант | Файл | Root-менеджер | Когда выбирать |
 |---|---|---|---|
-| **KSU** | `FlopKernel_NetHunter_willow_v6_KSU.zip` | KernelSU Next | Android 12+; нужен встроенный KSU и SUSFS-скрытие |
-| **NoKSU** | `FlopKernel_NetHunter_willow_v6_NoKSU.zip` | Magisk | Android 11 и ниже; уже используется Magisk; нужен «чистый» kernel |
+| **KSU** | `FlopKernel_NetHunter_willow_v6_KSU.zip` | KernelSU Next (встроен в ядро) | Android 12+; нужен KSU и SUSFS-скрытие |
+| **NoKSU** | `FlopKernel_NetHunter_willow_v6_NoKSU.zip` | Magisk (ставится отдельно) | Android 11 и ниже; вы уже на Magisk |
+
+> **NoKSU — это не «версия без рута».** Root нужен в обоих вариантах: без него
+> не работают `insmod` для `88XXau`/`8188eu` и `iwconfig`/`iw` из NetHunter.
+> NoKSU просто не содержит встроенного KernelSU — рут вы ставите сами,
+> Magisk'ом (или другим рут-менеджером).
 
 **Рекомендация:**
 
@@ -98,8 +106,9 @@ su -c 'grep -cE " (ksu_|susfs_)" /proc/kallsyms'   # KSU: сотни, NoKSU: 0
 ```
 
 В варианте **KSU** `kernelsu_init` и `susfs_init` встроены в `vmlinux`; в
-**NoKSU** их нет вообще — ни символов, ни строк. Менеджер KernelSU Next на
-NoKSU-ядре покажет «Not installed» — это ожидаемо.
+**NoKSU** их нет вообще — ни символов, ни строк. Если на NoKSU-ядре открыть
+менеджер KernelSU Next, он покажет «Not installed» — это ожидаемо, рутом там
+управляет Magisk.
 
 > **Не ставьте Magisk поверх варианта KSU** и **не ставьте KernelSU поверх
 > NoKSU**: оба менеджера претендуют на `/init` и `su`, в итоге root перестанет
@@ -157,6 +166,10 @@ sha256sum -c SHA256SUMS-release.txt
   `kernelsu_init` и `susfs_init`, дополнительных патчей не нужно.
 - **Вариант NoKSU:** прошейте **Magisk** (или установите APK и сделайте
   `Direct Install`). Ядро не содержит KSU, поэтому Magisk патчит boot штатно.
+
+> Root-менеджер обязателен в **обоих** вариантах: без него `service.sh` не
+> выполнит `insmod` для `88XXau`/`8188eu`, а `iwconfig`/`iw` не получат прав.
+> Ядро загрузится и Wi-Fi драйверы в нём будут, но NetHunter-функции — нет.
 
 ---
 
@@ -309,7 +322,7 @@ rm -rf out
 
 # 1. Конфиг (базовый + фрагменты)
 #    KSU:   vendor/trinket_defconfig
-#    NoKSU: vendor/trinket_noksu_defconfig
+#    NoKSU: vendor/trinket_noksu_defconfig   (симлинк на trinket_defconfig_noksu)
 make O=out ARCH=arm64 vendor/trinket_defconfig \
      vendor/xiaomi-trinket.config vendor/unified.config
 
@@ -331,11 +344,14 @@ python3 scripts/dtc/libfdt/mkdtboimg.py create out/arch/arm64/boot/dtbo.img \
 bash gate_check.sh
 ```
 
-**NoKSU-вариант:** в шаге 1 подставьте `vendor/trinket_noksu_defconfig` —
-в нём выключены все `CONFIG_KSU*` и `CONFIG_KSU_SUSFS*`, поэтому
-`drivers/kernelsu/` и `fs/susfs.o` вообще не попадают в сборку. Имя файла
-обязано заканчиваться на `_defconfig`: make ищет базовый конфиг правилом
-`%_defconfig`, и `trinket_defconfig_noksu` он не найдёт.
+**NoKSU-вариант:** в шаге 1 подставьте `vendor/trinket_noksu_defconfig`.
+Этот файл — симлинк на `vendor/trinket_defconfig_noksu`, потому что make ищет
+базовый конфиг правилом `%_defconfig` и `trinket_defconfig_noksu` напрямую не
+найдёт. Сам `trinket_defconfig_noksu` — это **побайтовая копия**
+`trinket_defconfig` минус ровно 14 строк `CONFIG_KSU*` (включая заголовочный
+комментарий). Ничего другого не менялось: драйверы, ZRAM, WireGuard, BadUSB,
+прошивки — всё то же. Поэтому `drivers/kernelsu/` и `fs/susfs.o` вообще не
+попадают в сборку, а остальное ядро собирается идентично KSU-версии.
 
 **Почему `dtbs` отдельным проходом:** `DTB_OBJS` в `arch/arm64/boot/Makefile`
 вычисляется через `find` на этапе парсинга. На чистом `out/` сборка сразу
@@ -383,7 +399,7 @@ GNU Make         4.4.1
 |---|---|
 | `build/` | Скрипты сборки: `ckbuild.sh` + `scripts/` (deps, toolchain, images, post, upload) |
 | `drivers/` | Драйверы. Наши: `net/wireless/{mediatek/mt76, realtek/rtl8812au, realtek/rtl8188eus}`, `net/wireguard`, `kernelsu` |
-| `arch/arm64/configs/vendor/` | `trinket_defconfig` (KSU), `trinket_noksu_defconfig` (NoKSU) + фрагменты `xiaomi-trinket`, `unified`, `ginkgo`, `laurel_sprout` |
+| `arch/arm64/configs/vendor/` | `trinket_defconfig` (KSU), `trinket_defconfig_noksu` (NoKSU, + симлинк `trinket_noksu_defconfig`) + фрагменты `xiaomi-trinket`, `unified`, `ginkgo`, `laurel_sprout` |
 | `arch/arm64/boot/dts/xiaomi/` | DTS/DTBO: `ginkgo/`, `laurel_sprout/`, `*-overlay.dts`, `qcom-base/` |
 | `gate_check.sh` | Статические гейты после сборки |
 | `CONTRIBUTING.md`, `CHANGELOG.md` | Гайд для контрибьюторов и история версий |
