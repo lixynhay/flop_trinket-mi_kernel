@@ -39,8 +39,9 @@ Magisk'ом). Root обязателен в обоих: без него не по
 | ✅ | **Realtek как модули** | `88XXau` (RTL8812AU/8814AU/8821AU) и `8188eu` — автозагрузка через `service.sh` |
 | ✅ | **ZRAM + ZSWAP** | Сжатие памяти: `zram`, `zsmalloc`, `zswap`, пул `zbud` |
 | ✅ | **WireGuard** | Встроен в ядро, версия `1.0.20220627` |
-| ✅ | **USB Ethernet** | CDC-ECM, ASIX AX88xxx, AX88179/178A |
-| ✅ | **BadUSB / USB HID gadget** | `configfs` + `f_hid`, `/dev/hidg0` |
+| ✅ | **USB Gadget Arsenal** | Mass Storage, RNDIS/ECM Ethernet, HID keyboard (BadUSB), serial — переключение одним скриптом `usb_arsenal.sh` |
+| ✅ | **USB Ethernet** | CDC-ECM, RNDIS, ASIX AX88xxx, AX88179/178A |
+| ✅ | **BadUSB / USB HID gadget** | `configfs` + `f_hid`, `/dev/hidg0`, boot-keyboard report descriptor |
 | ✅ | **Прошивки в комплекте** | 40 файлов firmware для всех встроенных драйверов |
 | ✅ | **Vendor DTB схема** | `Image.gz-dtb` + `dtbo.img`, прошивается одним ZIP |
 | ✅ | **Packet Injection (NetHunter)** | Патч mac80211: инъекция кадров в monitor mode (`aireplay-ng`, `mdk4`) без отключения штатного Wi-Fi |
@@ -80,13 +81,13 @@ Magisk'ом). Root обязателен в обоих: без него не по
 
 Начиная с v6 ядро выпускается в двух вариантах. Они **функционально
 идентичны**: те же драйверы, те же 40 прошивок, ZRAM + ZSWAP, WireGuard,
-USB Ethernet, BadUSB и автозагрузка `88XXau`/`8188eu`. Разница ровно одна —
-встроен ли KernelSU Next + SUSFS.
+USB Gadget Arsenal (Mass Storage / RNDIS / ECM / HID / serial) и автозагрузка
+`88XXau`/`8188eu`. Разница ровно одна — встроен ли KernelSU Next + SUSFS.
 
 | Вариант | Файл | Root-менеджер | Когда выбирать |
 |---|---|---|---|
-| **KSU** | `FlopKernel_NetHunter_willow_v6_KSU.zip` | KernelSU Next (встроен в ядро) | Android 12+; нужен KSU и SUSFS-скрытие |
-| **NoKSU** | `FlopKernel_NetHunter_willow_v6_NoKSU.zip` | Magisk (ставится отдельно) | Android 11 и ниже; вы уже на Magisk |
+| **KSU** | `FlopKernel_NetHunter_willow_v8_KSU.zip` | KernelSU Next (встроен в ядро) | Android 12+; нужен KSU и SUSFS-скрытие |
+| **NoKSU** | `FlopKernel_NetHunter_willow_v8_NoKSU.zip` | Magisk (ставится отдельно) | Android 11 и ниже; вы уже на Magisk |
 
 > **NoKSU — это не «версия без рута».** Root нужен в обоих вариантах: без него
 > не работают `insmod` для `88XXau`/`8188eu` и `iwconfig`/`iw` из NetHunter.
@@ -125,8 +126,8 @@ su -c 'grep -cE " (ksu_|susfs_)" /proc/kallsyms'   # KSU: сотни, NoKSU: 0
 [Releases](https://github.com/lixynhay/flop_trinket-mi_kernel/releases):
 
 ```text
-FlopKernel_NetHunter_willow_v6_KSU.zip      # KernelSU Next + SUSFS
-FlopKernel_NetHunter_willow_v6_NoKSU.zip    # под Magisk
+FlopKernel_NetHunter_willow_v8_KSU.zip      # KernelSU Next + SUSFS
+FlopKernel_NetHunter_willow_v8_NoKSU.zip    # под Magisk
 ```
 
 Какой вариант выбрать — см. раздел [«Выбор версии»](#-выбор-версии).
@@ -143,7 +144,7 @@ sha256sum -c SHA256SUMS-release.txt
 
 ### 3. Прошейте ZIP
 
-**Install** → выберите скачанный ZIP (`..._v6_KSU.zip` или `..._v6_NoKSU.zip`)
+**Install** → выберите скачанный ZIP (`..._v8_KSU.zip` или `..._v8_NoKSU.zip`)
 → **Swipe to confirm**.
 
 Установщик (AnyKernel3) сам:
@@ -228,7 +229,33 @@ su -c 'dmesg | grep -i wireguard'                  # WireGuard
 su -c 'cat /sys/module/zswap/parameters/enabled'   # ZSWAP
 su -c 'ls -l /dev/hidg*'                           # BadUSB
 su -c 'ip link add wg0 type wireguard && ip link show wg0 && ip link del wg0'
+su -c 'usb_arsenal.sh status'                      # USB Gadget Arsenal
 ```
+
+### USB Gadget Arsenal
+
+В образе есть скрипт `usb_arsenal.sh` (после прошивки — в
+`/data/adb/modules/flop_nethunter/`). Он переключает USB-гаджет через
+`configfs`:
+
+```sh
+su -c 'usb_arsenal.sh status'                         # что сейчас включено
+su -c 'usb_arsenal.sh on rndis,hid,mass_storage'      # сеть + клавиатура + флешка
+su -c 'usb_arsenal.sh on hid'                         # только BadUSB-клавиатура
+su -c 'usb_arsenal.sh on ecm,hid,mass_storage'        # то же на CDC-ECM
+su -c 'usb_arsenal.sh on mass_storage'                # только флешка
+su -c 'usb_arsenal.sh on serial'                      # последовательный порт
+su -c 'usb_arsenal.sh off'                            # вернуть штатный гаджет
+su -c 'usb_arsenal.sh img 1024'                       # создать образ флешки на 1 ГБ
+su -c 'usb_arsenal.sh persist rndis,hid,mass_storage' # включать при загрузке
+su -c 'usb_arsenal.sh nopersist'                      # не включать при загрузке
+```
+
+Mass Storage использует `/data/local/tmp/usb_storage.img` (по умолчанию 512 МБ;
+FAT32, если в системе есть `mkfs.vfat`). RNDIS/ECM поднимает `rndis0`/`ecm0`
+с адресом `192.168.42.129/24` и, если есть `dnsmasq`, раздаёт DHCP. Лог —
+`/data/local/tmp/usb_arsenal.log`. Если `configfs` смонтирован только для
+чтения, скрипт сам делает `mount -o remount,rw /config`.
 
 ---
 
@@ -429,14 +456,15 @@ GNU Make         4.4.1
 ### Что внутри ZIP
 
 ```text
-FlopKernel_NetHunter_willow_v6_{KSU,NoKSU}.zip
+FlopKernel_NetHunter_willow_v8_{KSU,NoKSU}.zip
 ├── anykernel.sh              # устройство, BLOCK=boot, версия
 ├── Image.gz-dtb              # ядро + 2 базовые DTB
 ├── dtbo.img                  # оверлей (board-id 34)
 ├── service.sh                # копия для /data/adb/service.d/
 ├── modules/
-│   ├── module.prop           # version=v6-KSU / v6-NoKSU
-│   ├── service.sh            # автозагрузка 88XXau / 8188eu
+│   ├── module.prop           # version=v8-KSU / v8-NoKSU
+│   ├── service.sh            # автозагрузка 88XXau / 8188eu + USB arsenal
+│   ├── usb_arsenal.sh        # переключение USB-гаджета (configfs)
 │   ├── system/lib/modules/   # 17 .ko
 │   ├── system/lib/firmware/  # 40 файлов прошивок
 │   └── vendor/firmware/      # те же 40 (для ueventd)
@@ -512,6 +540,7 @@ fastboot flash dtbo artifacts/dtbo.img
 
 - `CONFIG_MAC80211=y`, `MAC80211_LEDS`, `MAC80211_MESH`
 - `CONFIG_USB_OTG=y`
+- `CONFIG_USB_CONFIGFS=y` + Mass Storage / RNDIS / ECM / ECM-subset / serial / ACM / HID
 - `CONFIG_MODULE_SIG=y`, но `MODULE_SIG_FORCE`/`MODULE_SIG_ALL` **отключены** —
   ядро не требует подпись модулей.
 - Xiaomi-обвязка: `MACH_XIAOMI_TRINKET`, `MACH_XIAOMI_C3J`, `MACH_XIAOMI_F9S`,

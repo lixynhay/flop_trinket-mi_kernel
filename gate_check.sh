@@ -253,6 +253,43 @@ fi
 
 echo
 echo "=============================================================="
+echo " Gate 4: USB gadget arsenal (configfs functions)"
+echo "=============================================================="
+CFG_FILE="$OUT/.config"
+if [ -f "$CFG_FILE" ]; then
+  for s in USB_CONFIGFS USB_CONFIGFS_MASS_STORAGE USB_CONFIGFS_RNDIS USB_CONFIGFS_ECM \
+           USB_CONFIGFS_ECM_SUBSET USB_CONFIGFS_SERIAL USB_CONFIGFS_ACM CONFIGFS_FS; do
+    if grep -qx "CONFIG_$s=y" "$CFG_FILE"; then
+      ok "config: CONFIG_$s=y"
+    else
+      bad "config: CONFIG_$s is not =y"
+    fi
+  done
+else
+  bad "skipped: $CFG_FILE missing"
+fi
+
+for o in usb_f_mass_storage.o usb_f_rndis.o usb_f_ecm.o usb_f_ecm_subset.o \
+         usb_f_acm.o usb_f_serial.o usb_f_hid.o; do
+  if [ -f "$OUT/drivers/usb/gadget/function/$o" ]; then
+    ok "object: $o"
+  else
+    bad "object missing: $o"
+  fi
+done
+
+if [ -f "$OUT/vmlinux" ]; then
+  for sym in fsg_bind rndis_bind ecm_bind geth_bind acm_bind gser_bind hidg_bind; do
+    if nm "$OUT/vmlinux" 2>/dev/null | grep -qw "$sym"; then
+      ok "built-in: $sym"
+    else
+      bad "not built-in: $sym"
+    fi
+  done
+fi
+
+echo
+echo "=============================================================="
 if [ "$fail" -eq 0 ]; then
   echo " RESULT: ALL GATES PASSED"
 else

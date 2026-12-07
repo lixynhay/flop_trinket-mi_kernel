@@ -9,6 +9,56 @@
 
 Пока пусто.
 
+## [v8-nethunter-beta] — 2026-12-07
+
+**USB Gadget Arsenal.** Ядро теперь умеет притворяться не только клавиатурой и
+USB-Ethernet, но и флешкой, RNDIS/ECM-сетью и последовательным портом. В
+`configfs` добавлены функции `mass_storage`, `rndis`, `ecm`, `ecm_subset`,
+`serial` и `acm`; в AnyKernel3 — скрипт `usb_arsenal.sh`, который переключает
+наборы функций на лету и умеет применять режим при загрузке.
+
+### Added
+
+- **`CONFIG_USB_CONFIGFS_MASS_STORAGE`** — Mass Storage gadget (`lun.0/file`).
+- **`CONFIG_USB_CONFIGFS_RNDIS`** — RNDIS Ethernet (Windows host).
+- **`CONFIG_USB_CONFIGFS_ECM` / `ECM_SUBSET`** — CDC-ECM / CDC-Subset
+  (Linux/macOS host).
+- **`CONFIG_USB_CONFIGFS_SERIAL` / `ACM`** — последовательный порт
+  (`/dev/ttyGS0`).
+- **`usb_arsenal.sh`** в AnyKernel3: режимы `hid`,
+  `rndis,hid,mass_storage`, `ecm,hid,mass_storage`, `mass_storage`, `serial`,
+  `acm`; команды `status`/`on`/`off`/`img`/`net`/`persist`/`nopersist`/`hal`;
+  remount `/config` в rw, образ `/data/local/tmp/usb_storage.img` (512 МБ,
+  FAT32 при наличии `mkfs.vfat`), настройка `rndis0`/`ecm0`
+  (`192.168.42.129/24`, DHCP через `dnsmasq`), boot-keyboard report descriptor
+  для HID.
+- **`service.sh`** применяет сохранённый режим при загрузке (если задан
+  `usb_arsenal.sh persist <режим>`).
+- **Gate 4** в `gate_check.sh`: проверяет, что все USB-configfs-символы `=y`,
+  объекты функций собраны, а `fsg_bind`/`rndis_bind`/`ecm_bind`/`geth_bind`/
+  `acm_bind`/`gser_bind`/`hidg_bind` встроены в `vmlinux`.
+
+### Changed
+
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` обновлены до
+  `v8` / `versionCode=8`.
+- В `trinket_defconfig` и `trinket_defconfig_noksu` добавлены 5 символов
+  `USB_CONFIGFS_*`; скрытые `USB_F_*` подтягиваются через `select`.
+
+### Verified
+
+- Оба варианта: `ALL GATES PASSED`, включая новый Gate 4.
+- Паритет KSU↔NoKSU: различаются только символы `CONFIG_KSU*`; все
+  USB-arsenal-символы присутствуют в обоих `resolved.config`.
+- `vmlinux` вырос на 401 символ, все они относятся к USB-гаджету
+  (`fsg_*`, `rndis_*`, `ecm_*`, `geth_*`, `acm_*`, `gser_*`, дескрипторы);
+  удалённых символов 0.
+- ZIP-архивы проходят `unzip -t`, содержат по 17 `.ko` и `usb_arsenal.sh`;
+  образ внутри ZIP совпадает по sha256 с артефактом.
+- Учтены особенности configfs 4.14: serial-функция называется `gser`, а не
+  `serial`; HID требует `report_desc`/`report_length` до bind;
+  `gether_set_ifname` принимает только шаблон ровно с одним `%d`.
+
 ## [v7-nethunter-beta] — 2026-12-07
 
 **Инъекция Wi-Fi кадров.** В `mac80211` применён NetHunter-патч: кадры можно
@@ -226,6 +276,7 @@ ZRAM + ZSWAP, WireGuard, USB Ethernet, BadUSB. Обе сборки сделан�
 - `arm64: dts: qcom: trinket`: убраны ссылки на несуществующие `cdc_dmic`
   GPIO.
 
+[v8-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v8-nethunter-beta
 [v7-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v7-nethunter-beta
 [v6-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v6-nethunter-beta
 [v5-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v5-nethunter-beta
