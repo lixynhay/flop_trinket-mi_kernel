@@ -228,13 +228,13 @@ K=$PWD bash gate_check.sh
 
 ## Credits
 
-- FlopKernel (Flopster101) — оригинальная база
-- ex18a/qcacld-monitor-injection — патч инъекции qcacld (MIT)
-- flesh91/ticwatch-pro5-nethunter — отчёты по WCN3990
-- KernelSU Next — root-решение
-- SUSFS (simonpunk) — сокрытие
-- aircrack-ng/rtl8812au — драйвер RTL8812AU (88XXau)
-- AnyKernel3 (osm0sis) — упаковка
+- [FlopKernel](https://github.com/Flopster101/flop_ginkgo_kernel) (Flopster101) — оригинальная база
+- [ex18a/qcacld-monitor-injection](https://github.com/ex18a/qcacld-monitor-injection) — патч инъекции qcacld (MIT)
+- [flesh91/ticwatch-pro5-nethunter](https://github.com/flesh91/ticwatch-pro5-nethunter) — отчёты по WCN3990
+- [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) — root-решение
+- [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) (simonpunk) — сокрытие
+- [aircrack-ng/rtl8812au](https://github.com/aircrack-ng/rtl8812au) — драйвер RTL8812AU (88XXau)
+- [AnyKernel3](https://github.com/osm0sis/AnyKernel3) (osm0sis) — упаковка
 
 ---
 
