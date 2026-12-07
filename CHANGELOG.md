@@ -9,6 +9,32 @@
 
 Пока пусто.
 
+## [v6-nethunter-beta] — 2026-12-07
+
+Ядро теперь выпускается в двух вариантах — **KSU** (со встроенным KernelSU
+Next + SUSFS) и **NoKSU** (чистое ядро под Magisk). Обе сборки сделаны с нуля
+(`rm -rf out` перед каждой) и прошли `gate_check.sh` целиком.
+
+### Added
+
+- **Вариант `NoKSU`** — отдельный конфиг
+  `arch/arm64/configs/vendor/trinket_noksu_defconfig`: все `CONFIG_KSU*` и
+  `CONFIG_KSU_SUSFS*` удалены. В `vmlinux` нет ни символов, ни строк
+  `ksu_`/`susfs_` (KSU: 324 символа, NoKSU: 0). Имя файла обязано
+  заканчиваться на `_defconfig` — make ищет базовый конфиг правилом
+  `%_defconfig`.
+- Раздел **«Выбор версии»** в `README.md`: какой вариант под какую версию
+  Android, как отличить сборки по `kallsyms` и почему нельзя ставить Magisk
+  поверх KSU (и наоборот).
+- Отдельные ZIP-архивы: `FlopKernel_NetHunter_willow_v6_KSU.zip` и
+  `FlopKernel_NetHunter_willow_v6_NoKSU.zip`.
+
+### Changed
+
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` обновлены до
+  `v6` / `versionCode=6`; суффикс `-KSU` / `-NoKSU` в `version`.
+- `trinket_defconfig` не тронут — он остаётся базой для варианта KSU.
+
 ## [v5-nethunter-beta] — 2026-12-07
 
 Аудит NetHunter-части конфига и полировка. Найдены и закрыты два реальных

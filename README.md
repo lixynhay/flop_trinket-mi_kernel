@@ -10,9 +10,10 @@
 [FlopKernel](https://github.com/Flopster101/flop_ginkgo_kernel) с поддержкой
 внешних USB Wi-Fi адаптеров для [Kali NetHunter](https://www.kali.org/docs/nethunter/).
 
-Собрано с KernelSU Next + SUSFS, WireGuard, ZSWAP и полным набором драйверов
-MediaTek / Realtek / Ralink / Atheros — чтобы воткнуть USB-свисток и сразу
-получить `wlan1` в monitor mode, без пересборки ядра.
+Собрано с WireGuard, ZSWAP и полным набором драйверов MediaTek / Realtek /
+Ralink / Atheros — чтобы воткнуть USB-свисток и сразу получить `wlan1` в
+monitor mode, без пересборки ядра. Доступно два варианта: **KSU** (встроенный
+KernelSU Next + SUSFS) и **NoKSU** (чистое ядро под Magisk).
 
 ---
 
@@ -31,7 +32,8 @@ MediaTek / Realtek / Ralink / Atheros — чтобы воткнуть USB-сви
 
 | | Фича | Детали |
 |---|---|---|
-| ✅ | **KernelSU Next + SUSFS v2.2.0** | Встроены в ядро, kprobes-хук, полный набор SUSFS-подфункций |
+| ✅ | **Два варианта сборки** | `KSU` — со встроенным KernelSU Next + SUSFS; `NoKSU` — чистое ядро под Magisk |
+| ✅ | **KernelSU Next + SUSFS v2.2.0** (вариант KSU) | Встроены в ядро, kprobes-хук, полный набор SUSFS-подфункций |
 | ✅ | **Wi-Fi драйверы** | MT7601U, MT76x0u, MT76x2u, RT2800USB, ATH9K_HTC, RTL8188CU/8192CU, RTL8XXXU |
 | ✅ | **Realtek как модули** | `88XXau` (RTL8812AU/8814AU/8821AU) и `8188eu` — автозагрузка через `service.sh` |
 | ✅ | **ZRAM + ZSWAP** | Сжатие памяти: `zram`, `zsmalloc`, `zswap`, пул `zbud` |
@@ -64,10 +66,44 @@ MediaTek / Realtek / Ralink / Atheros — чтобы воткнуть USB-сви
 
 - Разблокированный Bootloader (подпись Xiaomi не совпадёт с кастомным boot).
 - Recovery: **TWRP** или **OrangeFox**.
-- Root-менеджер: **Magisk**, **KernelSU Next** или **APatch** — нужен для
-  автозагрузки Wi-Fi модулей. Без root ядро загрузится, но `88XXau`/`8188eu`
-  не поднимутся.
+- Root-менеджер: **KernelSU Next** (вариант KSU) или **Magisk** (вариант
+  NoKSU) — нужен для автозагрузки Wi-Fi модулей. Без root ядро загрузится, но
+  `88XXau`/`8188eu` не поднимутся.
 - Для внешнего Wi-Fi: OTG-переходник и поддержка USB host.
+
+---
+
+## 🧭 Выбор версии
+
+Начиная с v6 ядро выпускается в двух вариантах. Они отличаются **только**
+наличием KernelSU Next + SUSFS: драйверы, WireGuard, ZSWAP, USB Ethernet и
+HID-gadget собраны одинаково.
+
+| Вариант | Файл | Root-менеджер | Когда выбирать |
+|---|---|---|---|
+| **KSU** | `FlopKernel_NetHunter_willow_v6_KSU.zip` | KernelSU Next | Android 12+; нужен встроенный KSU и SUSFS-скрытие |
+| **NoKSU** | `FlopKernel_NetHunter_willow_v6_NoKSU.zip` | Magisk | Android 11 и ниже; уже используется Magisk; нужен «чистый» kernel |
+
+**Рекомендация:**
+
+- **Android 12+** → вариант **KSU**. KernelSU Next даёт systemless-root без
+  патчинга boot через Magisk.
+- **Android 11 и ниже** → вариант **NoKSU** + **Magisk**. На старых прошивках
+  KSU-хуки чаще конфликтуют с vendor-ядром и SELinux-политикой.
+
+**Как отличить после прошивки:**
+
+```sh
+su -c 'grep -cE " (ksu_|susfs_)" /proc/kallsyms'   # KSU: сотни, NoKSU: 0
+```
+
+В варианте **KSU** `kernelsu_init` и `susfs_init` встроены в `vmlinux`; в
+**NoKSU** их нет вообще — ни символов, ни строк. Менеджер KernelSU Next на
+NoKSU-ядре покажет «Not installed» — это ожидаемо.
+
+> **Не ставьте Magisk поверх варианта KSU** и **не ставьте KernelSU поверх
+> NoKSU**: оба менеджера претендуют на `/init` и `su`, в итоге root перестанет
+> работать. Выбирайте один вариант и один менеджер.
 
 ---
 
@@ -75,17 +111,20 @@ MediaTek / Realtek / Ralink / Atheros — чтобы воткнуть USB-сви
 
 ### 1. Скачайте ZIP
 
-Возьмите последний архив со страницы
+Возьмите нужный архив со страницы
 [Releases](https://github.com/lixynhay/flop_trinket-mi_kernel/releases):
 
 ```text
-FlopKernel_NetHunter_willow_v5.zip
+FlopKernel_NetHunter_willow_v6_KSU.zip      # KernelSU Next + SUSFS
+FlopKernel_NetHunter_willow_v6_NoKSU.zip    # под Magisk
 ```
+
+Какой вариант выбрать — см. раздел [«Выбор версии»](#-выбор-версии).
 
 Проверьте контрольную сумму (необязательно, но полезно):
 
 ```sh
-sha256sum -c SHA256SUMS-release.txt   # 3 x OK
+sha256sum -c SHA256SUMS-release.txt
 ```
 
 ### 2. Сделайте бэкап
@@ -94,7 +133,8 @@ sha256sum -c SHA256SUMS-release.txt   # 3 x OK
 
 ### 3. Прошейте ZIP
 
-**Install** → выберите `FlopKernel_NetHunter_willow_v5.zip` → **Swipe to confirm**.
+**Install** → выберите скачанный ZIP (`..._v6_KSU.zip` или `..._v6_NoKSU.zip`)
+→ **Swipe to confirm**.
 
 Установщик (AnyKernel3) сам:
 
@@ -111,10 +151,12 @@ sha256sum -c SHA256SUMS-release.txt   # 3 x OK
 
 **Reboot System**. Первая загрузка может занять несколько минут.
 
-### 6. Установите менеджер KernelSU Next
+### 6. Установите root-менеджер
 
-После загрузки поставьте **KernelSU Next** — ядро уже содержит `kernelsu_init`
-и `susfs_init`, дополнительных патчей не нужно.
+- **Вариант KSU:** поставьте **KernelSU Next** — ядро уже содержит
+  `kernelsu_init` и `susfs_init`, дополнительных патчей не нужно.
+- **Вариант NoKSU:** прошейте **Magisk** (или установите APK и сделайте
+  `Direct Install`). Ядро не содержит KSU, поэтому Magisk патчит boot штатно.
 
 ---
 
@@ -200,7 +242,7 @@ fastboot flash dtbo dtbo.img
 `/system/lib/firmware`). Android перехватывает запрос через `ueventd` и
 смотрит в `/vendor/firmware` и `/system/etc/firmware`.
 
-В v5 прошивки лежат **в обоих местах**:
+В ZIP прошивки лежат **в обоих местах**:
 
 ```text
 /data/adb/modules/flop_nethunter/system/lib/firmware/
@@ -266,6 +308,8 @@ cd kernel
 rm -rf out
 
 # 1. Конфиг (базовый + фрагменты)
+#    KSU:   vendor/trinket_defconfig
+#    NoKSU: vendor/trinket_noksu_defconfig
 make O=out ARCH=arm64 vendor/trinket_defconfig \
      vendor/xiaomi-trinket.config vendor/unified.config
 
@@ -286,6 +330,12 @@ python3 scripts/dtc/libfdt/mkdtboimg.py create out/arch/arm64/boot/dtbo.img \
 # 6. Статические гейты
 bash gate_check.sh
 ```
+
+**NoKSU-вариант:** в шаге 1 подставьте `vendor/trinket_noksu_defconfig` —
+в нём выключены все `CONFIG_KSU*` и `CONFIG_KSU_SUSFS*`, поэтому
+`drivers/kernelsu/` и `fs/susfs.o` вообще не попадают в сборку. Имя файла
+обязано заканчиваться на `_defconfig`: make ищет базовый конфиг правилом
+`%_defconfig`, и `trinket_defconfig_noksu` он не найдёт.
 
 **Почему `dtbs` отдельным проходом:** `DTB_OBJS` в `arch/arm64/boot/Makefile`
 вычисляется через `find` на этапе парсинга. На чистом `out/` сборка сразу
@@ -333,7 +383,7 @@ GNU Make         4.4.1
 |---|---|
 | `build/` | Скрипты сборки: `ckbuild.sh` + `scripts/` (deps, toolchain, images, post, upload) |
 | `drivers/` | Драйверы. Наши: `net/wireless/{mediatek/mt76, realtek/rtl8812au, realtek/rtl8188eus}`, `net/wireguard`, `kernelsu` |
-| `arch/arm64/configs/vendor/` | `trinket_defconfig` + фрагменты `xiaomi-trinket`, `unified`, `ginkgo`, `laurel_sprout` |
+| `arch/arm64/configs/vendor/` | `trinket_defconfig` (KSU), `trinket_noksu_defconfig` (NoKSU) + фрагменты `xiaomi-trinket`, `unified`, `ginkgo`, `laurel_sprout` |
 | `arch/arm64/boot/dts/xiaomi/` | DTS/DTBO: `ginkgo/`, `laurel_sprout/`, `*-overlay.dts`, `qcom-base/` |
 | `gate_check.sh` | Статические гейты после сборки |
 | `CONTRIBUTING.md`, `CHANGELOG.md` | Гайд для контрибьюторов и история версий |
@@ -357,13 +407,13 @@ GNU Make         4.4.1
 ### Что внутри ZIP
 
 ```text
-FlopKernel_NetHunter_willow_v5.zip
+FlopKernel_NetHunter_willow_v6_{KSU,NoKSU}.zip
 ├── anykernel.sh              # устройство, BLOCK=boot, версия
 ├── Image.gz-dtb              # ядро + 2 базовые DTB
 ├── dtbo.img                  # оверлей (board-id 34)
 ├── service.sh                # копия для /data/adb/service.d/
 ├── modules/
-│   ├── module.prop
+│   ├── module.prop           # version=v6-KSU / v6-NoKSU
 │   ├── service.sh            # автозагрузка 88XXau / 8188eu
 │   ├── system/lib/modules/   # 17 .ko
 │   ├── system/lib/firmware/  # 40 файлов прошивок
