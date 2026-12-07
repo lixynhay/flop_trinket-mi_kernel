@@ -16992,6 +16992,7 @@ static int hdd_change_adapter_mode(struct hdd_adapter *adapter,
 	struct hdd_config *config = hdd_ctx->config;
 	struct csr_roam_profile *roam_profile;
 	QDF_STATUS status = QDF_STATUS_SUCCESS;
+	enum QDF_OPMODE old_mode = adapter->device_mode;
 
 	hdd_enter();
 
@@ -16999,7 +17000,19 @@ static int hdd_change_adapter_mode(struct hdd_adapter *adapter,
 	hdd_deinit_adapter(hdd_ctx, adapter, true);
 	adapter->device_mode = new_mode;
 	memset(&adapter->session, 0, sizeof(adapter->session));
-	hdd_set_station_ops(netdev);
+
+	if (old_mode == QDF_MONITOR_MODE) {
+		/*
+		 * Leaving monitor mode: the net_device still carries radiotap
+		 * framing. Restore the ethernet layout and install the station ops
+		 * explicitly instead of via hdd_set_station_ops(), which would
+		 * consult the (unchanged) global conparam.
+		 */
+		hdd_mon_restore_ether_setup(netdev);
+		hdd_set_managed_ops(netdev);
+	} else {
+		hdd_set_station_ops(netdev);
+	}
 
 	roam_profile = hdd_roam_profile(adapter);
 	roam_profile->pAddIEScan = adapter->scan_info.scan_add_ie.addIEdata;
@@ -17042,6 +17055,16 @@ static bool hdd_is_client_mode(enum QDF_OPMODE mode)
 	case QDF_P2P_CLIENT_MODE:
 	case QDF_P2P_DEVICE_MODE:
 	case QDF_IBSS_MODE:
+		/*
+		 * Monitor shares the station vdev lifecycle: it is started with
+		 * hdd_start_station_adapter() and torn down by the station branch of
+		 * hdd_stop_adapter()/hdd_deinit_adapter(). Treating it as a client
+		 * mode lets monitor->STA/AP transitions reuse that lifecycle.
+		 *
+		 * A switch *to* monitor never reaches the client->client path: it
+		 * is intercepted earlier in __wlan_hdd_cfg80211_change_iface().
+		 */
+	case QDF_MONITOR_MODE:
 		return true;
 	default:
 		return false;
@@ -17057,6 +17080,90 @@ static bool hdd_is_ap_mode(enum QDF_OPMODE mode)
 	default:
 		return false;
 	}
+}
+
+/**
+ * hdd_switch_to_monitor() - switch @adapter from its current mode to monitor
+ * @adapter: adapter to switch
+ * @iff_up: whether the net_device was administratively up before the change
+ *
+ * Performs a vdev-level switch: the current vdev is stopped and destroyed, the
+ * adapter is re-typed as monitor and a monitor vdev is created in its place.
+ * The host stack (WMA/MAC/SME/datapath) stays up -- unlike the con_mode path,
+ * which powers the whole WLAN subsystem down (pld_power_off) and back up.
+ *
+ * Called from cfg80211 change_iface, i.e. process context under RTNL and the
+ * psoc sync transaction, so sleeping calls (disconnect/vdev-delete waits) are
+ * allowed here.
+ *
+ * Return: 0 on success, negative errno on failure (adapter is restored to
+ *         station mode in that case).
+ */
+static int hdd_switch_to_monitor(struct hdd_adapter *adapter, bool iff_up)
+{
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	struct net_device *dev = adapter->dev;
+	int errno;
+
+	hdd_enter_dev(dev);
+
+	hdd_stop_adapter(hdd_ctx, adapter);
+	hdd_deinit_adapter(hdd_ctx, adapter, true);
+
+	adapter->device_mode = QDF_MONITOR_MODE;
+	memset(&adapter->session, 0, sizeof(adapter->session));
+	adapter->wdev.iftype = NL80211_IFTYPE_MONITOR;
+
+	hdd_mon_mode_ether_setup(dev);
+	hdd_set_mon_ops(dev);
+
+	if (!iff_up) {
+		/*
+		 * The interface is down; the monitor vdev is created by
+		 * hdd_mon_open() when it is brought up.
+		 */
+		hdd_exit();
+		return 0;
+	}
+
+	errno = hdd_start_adapter(adapter);
+	if (errno) {
+		hdd_err("Failed to start monitor adapter: %d", errno);
+		goto restore_station;
+	}
+
+	errno = hdd_enable_monitor_rx(adapter);
+	if (errno) {
+		hdd_err("Failed to enable monitor RX: %d", errno);
+		goto restore_station;
+	}
+
+	hdd_exit();
+	return 0;
+
+restore_station:
+	/*
+	 * Roll back to station. hdd_start_adapter() may already have created a
+	 * vdev before failing, so tear down whatever is still registered: never
+	 * leave a MONITOR device_mode behind with a live vdev.
+	 */
+	if (test_bit(SME_SESSION_OPENED, &adapter->event_flags)) {
+		hdd_stop_adapter(hdd_ctx, adapter);
+		hdd_deinit_adapter(hdd_ctx, adapter, true);
+	}
+
+	adapter->device_mode = QDF_STA_MODE;
+	memset(&adapter->session, 0, sizeof(adapter->session));
+	adapter->wdev.iftype = NL80211_IFTYPE_STATION;
+
+	hdd_mon_restore_ether_setup(dev);
+	hdd_set_managed_ops(dev);
+
+	if (hdd_start_adapter(adapter))
+		hdd_err("Failed to restore station adapter after monitor failure");
+
+	hdd_exit();
+	return errno;
 }
 
 /**
@@ -17129,6 +17236,25 @@ static int __wlan_hdd_cfg80211_change_iface(struct wiphy *wiphy,
 	/* Reset the current device mode bit mask */
 	policy_mgr_clear_concurrency_mode(hdd_ctx->psoc, adapter->device_mode);
 
+	/*
+	 * Switching *to* monitor is handled before the generic client/AP state
+	 * machine: it must not be routed through the client->client path, and it
+	 * needs its own teardown/start sequence (radiotap framing, monitor ops,
+	 * monitor RX plumbing). hdd_switch_to_monitor() performs the rollback
+	 * itself, so a failure lands on the common tail with device_mode already
+	 * restored to station.
+	 */
+	if (new_mode == QDF_MONITOR_MODE) {
+		errno = hdd_switch_to_monitor(adapter, iff_up);
+		if (errno)
+			goto err;
+
+		ndev->ieee80211_ptr->iftype = type;
+		hdd_lpass_notify_mode_change(adapter);
+		/* common tail: refresh the concurrency mask and leave */
+		goto err;
+	}
+
 	if (hdd_is_client_mode(adapter->device_mode)) {
 		if (hdd_is_client_mode(new_mode)) {
 			if (new_mode == QDF_IBSS_MODE) {
@@ -17149,6 +17275,15 @@ static int __wlan_hdd_cfg80211_change_iface(struct wiphy *wiphy,
 			hdd_stop_adapter(hdd_ctx, adapter);
 			hdd_deinit_adapter(hdd_ctx, adapter, true);
 			memset(&adapter->session, 0, sizeof(adapter->session));
+
+			/*
+			 * Coming from monitor mode the net_device still carries
+			 * radiotap framing; hdd_set_ap_ops() below only swaps the
+			 * ops, so the ethernet layout has to be restored here.
+			 */
+			if (adapter->device_mode == QDF_MONITOR_MODE)
+				hdd_mon_restore_ether_setup(adapter->dev);
+
 			adapter->device_mode = new_mode;
 
 			status = ucfg_mlme_get_ap_random_bssid_enable(

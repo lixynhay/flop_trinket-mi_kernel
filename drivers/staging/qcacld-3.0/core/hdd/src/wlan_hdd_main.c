@@ -45,7 +45,8 @@ struct hdd_minimal_radiotap_header {
 	__le32 it_present;
 };
 
-static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx);
+static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx,
+				      bool rtnl_held);
 #include <linux/cpu.h>
 #include <linux/etherdevice.h>
 #include <linux/firmware.h>
@@ -2599,10 +2600,20 @@ bool hdd_is_valid_mac_address(const uint8_t *mac_addr)
  * hdd_mon_mode_ether_setup() - Update monitor mode struct net_device.
  * @dev: Handle to struct net_device to be updated.
  *
+ * Applies radiotap framing to a net_device. It must not depend on the global
+ * conparam: besides being the netdev setup callback used by alloc_netdev_mq()
+ * and hdd_mon_open(), it is also used to switch an already running interface
+ * into monitor mode from __wlan_hdd_cfg80211_change_iface().
+ *
+ * dev->flags is rewritten here, so the administrative IFF_UP state of an
+ * interface that is already up is preserved explicitly.
+ *
  * Return: None
  */
-static void hdd_mon_mode_ether_setup(struct net_device *dev)
+void hdd_mon_mode_ether_setup(struct net_device *dev)
 {
+	unsigned int up = dev->flags & IFF_UP;
+
 	dev->header_ops         = NULL;
 	dev->type               = ARPHRD_IEEE80211_RADIOTAP;
 	dev->hard_header_len    = ETH_HLEN;
@@ -2613,6 +2624,29 @@ static void hdd_mon_mode_ether_setup(struct net_device *dev)
 	dev->priv_flags        |= IFF_TX_SKB_SHARING;
 
 	memset(dev->broadcast, 0xFF, ETH_ALEN);
+
+	dev->flags |= up;
+}
+
+/**
+ * hdd_mon_restore_ether_setup() - Restore ethernet framing after monitor mode.
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Counterpart of hdd_mon_mode_ether_setup() for a live switch out of monitor
+ * mode. ether_setup() resets dev->flags, which would clear the administrative
+ * IFF_UP state of an interface that is still running, so the existing IFF_UP
+ * bit is restored. The tx queue length is put back to the value
+ * hdd_alloc_station_adapter() uses for station interfaces.
+ *
+ * Return: None
+ */
+void hdd_mon_restore_ether_setup(struct net_device *dev)
+{
+	unsigned int up = dev->flags & IFF_UP;
+
+	ether_setup(dev);
+	dev->tx_queue_len = HDD_NETDEV_TX_QUEUE_LEN;
+	dev->flags |= up;
 }
 
 #ifdef FEATURE_MONITOR_MODE_SUPPORT
@@ -2651,7 +2685,7 @@ static int __hdd_mon_open(struct net_device *dev)
 
 	hdd_mon_mode_ether_setup(dev);
 
-	if (con_mode == QDF_GLOBAL_MONITOR_MODE) {
+	if (adapter->device_mode == QDF_MONITOR_MODE) {
 		ret = hdd_trigger_psoc_idle_restart(hdd_ctx);
 		if (ret) {
 			hdd_err("Failed to start WLAN modules return");
@@ -2692,7 +2726,7 @@ static int __hdd_mon_open(struct net_device *dev)
 	 * ndo_start_xmit (atomic) never has to allocate it.
 	 */
 	if (!ret)
-		hdd_inject_get_tx_vdev_id(hdd_ctx);
+		hdd_inject_get_tx_vdev_id(hdd_ctx, true);
 
 	if (!ret) {
 		hdd_set_current_throughput_level(hdd_ctx,
@@ -2726,6 +2760,48 @@ static int hdd_mon_open(struct net_device *net_dev)
 	osif_vdev_sync_trans_stop(vdev_sync);
 
 	return errno;
+}
+
+/**
+ * hdd_enable_monitor_rx() - Enable monitor RX on an already started vdev
+ * @adapter: monitor adapter whose vdev has already been created
+ *
+ * hdd_mon_open() runs this plumbing when the net_device is brought up. A live
+ * interface-type change cannot rely on that: the net_device is already IFF_UP,
+ * so ndo_open() will not be called again and the monitor RX path has to be
+ * enabled explicitly.
+ *
+ * The injection TX vdev is pre-created on a best-effort basis, exactly like in
+ * hdd_mon_open(); failing to create it only disables frame injection.
+ *
+ * Must be called from process context with the monitor vdev started.
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int hdd_enable_monitor_rx(struct hdd_adapter *adapter)
+{
+	struct net_device *dev = adapter->dev;
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	int ret;
+
+	hdd_mon_turn_off_ps_and_wow(hdd_ctx);
+
+	ret = hdd_set_mon_rx_cb(dev);
+	if (ret)
+		return ret;
+
+	ret = hdd_enable_monitor_mode(dev);
+	if (ret)
+		return ret;
+
+	wlan_hdd_netif_queue_control(adapter,
+				     WLAN_START_ALL_NETIF_QUEUE_N_CARRIER,
+				     WLAN_CONTROL_PATH);
+
+	/* Best effort: injection stays disabled if this fails. */
+	hdd_inject_get_tx_vdev_id(hdd_ctx, true);
+
+	return 0;
 }
 #endif
 
@@ -4908,11 +4984,13 @@ static int g_hdd_inject_tx_vdev_id = -1;
  * the same one that creates wlan1/p2p0 at boot. The netdev is never brought
  * up and carries no normal traffic.
  *
- * Must be called from process context (it can take RTNL).
+ * Must be called from process context. @rtnl_held must reflect whether the
+ * caller already holds RTNL: a net_device is registered here.
  *
  * Return: vdev id, or -1 on failure
  */
-static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx)
+static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx,
+				     bool rtnl_held)
 {
 	struct hdd_adapter *inj_adapter;
 	uint8_t *mac_addr;
@@ -4927,7 +5005,7 @@ static int hdd_inject_get_tx_vdev_id(struct hdd_context *hdd_ctx)
 	}
 
 	inj_adapter = hdd_open_adapter(hdd_ctx, QDF_STA_MODE, "wlan_inj%d",
-				       mac_addr, NET_NAME_UNKNOWN, false);
+				       mac_addr, NET_NAME_UNKNOWN, rtnl_held);
 	if (!inj_adapter) {
 		hdd_err("wma_inject: hdd_open_adapter failed");
 		wlan_hdd_release_intf_addr(hdd_ctx, mac_addr);
@@ -5033,6 +5111,41 @@ void hdd_set_station_ops(struct net_device *dev)
 	dev->netdev_ops = &wlan_drv_ops;
 }
 #endif
+#endif
+
+/**
+ * hdd_set_managed_ops() - Install station-mode netdev ops explicitly
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * hdd_set_station_ops() derives the ops from the global conparam, which is
+ * wrong for a live interface-type change: the conparam still describes the
+ * mode the driver was loaded in, not the mode the interface is switching to.
+ * This variant takes the decision from the caller.
+ *
+ * Return: None
+ */
+void hdd_set_managed_ops(struct net_device *dev)
+{
+	dev->netdev_ops = &wlan_drv_ops;
+#ifdef WLAN_FEATURE_TSF_PTP
+	dev->ethtool_ops = &wlan_ethtool_ops;
+#endif
+}
+
+#ifdef FEATURE_MONITOR_MODE_SUPPORT
+/**
+ * hdd_set_mon_ops() - Install monitor-mode netdev ops explicitly
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Same reasoning as hdd_set_managed_ops(): no conparam lookup, so the caller
+ * decides when the netdev becomes a monitor interface.
+ *
+ * Return: None
+ */
+void hdd_set_mon_ops(struct net_device *dev)
+{
+	dev->netdev_ops = &wlan_mon_drv_ops;
+}
 #endif
 
 #ifdef WLAN_FEATURE_PKT_CAPTURE
@@ -6993,6 +7106,13 @@ QDF_STATUS hdd_stop_adapter(struct hdd_context *hdd_ctx,
 		wlan_hdd_scan_abort(adapter);
 		hdd_deregister_hl_netdev_fc_timer(adapter);
 		hdd_deregister_tx_flow_control(adapter);
+		/*
+		 * A monitor adapter may have been switched to while its net_device
+		 * was down, in which case no vdev exists yet. Skip the teardown
+		 * instead of posting a delete for WLAN_UMAC_VDEV_ID_MAX.
+		 */
+		if (!test_bit(SME_SESSION_OPENED, &adapter->event_flags))
+			break;
 		status = hdd_monitor_mode_vdev_status(adapter);
 		if (QDF_IS_STATUS_ERROR(status))
 			hdd_err_rl("stop failed montior mode");

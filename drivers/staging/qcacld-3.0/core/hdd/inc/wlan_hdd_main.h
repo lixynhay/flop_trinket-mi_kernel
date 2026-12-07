@@ -2653,6 +2653,57 @@ QDF_STATUS hdd_stop_adapter(struct hdd_context *hdd_ctx,
 void hdd_set_station_ops(struct net_device *dev);
 
 /**
+ * hdd_mon_mode_ether_setup() - Apply radiotap framing to a net_device
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Return: None
+ */
+void hdd_mon_mode_ether_setup(struct net_device *dev);
+
+/**
+ * hdd_mon_restore_ether_setup() - Restore ethernet framing after monitor mode
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Return: None
+ */
+void hdd_mon_restore_ether_setup(struct net_device *dev);
+
+/**
+ * hdd_set_managed_ops() - Install station-mode netdev ops explicitly
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Return: None
+ */
+void hdd_set_managed_ops(struct net_device *dev);
+
+#ifdef FEATURE_MONITOR_MODE_SUPPORT
+/**
+ * hdd_set_mon_ops() - Install monitor-mode netdev ops explicitly
+ * @dev: Handle to struct net_device to be updated.
+ *
+ * Return: None
+ */
+void hdd_set_mon_ops(struct net_device *dev);
+
+/**
+ * hdd_enable_monitor_rx() - Enable monitor RX on an already started vdev
+ * @adapter: monitor adapter whose vdev has already been created
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int hdd_enable_monitor_rx(struct hdd_adapter *adapter);
+#else
+static inline void hdd_set_mon_ops(struct net_device *dev)
+{
+}
+
+static inline int hdd_enable_monitor_rx(struct hdd_adapter *adapter)
+{
+	return 0;
+}
+#endif
+
+/**
  * wlan_hdd_get_intf_addr() - Get address for the interface
  * @hdd_ctx: Pointer to hdd context
  * @interface_type: type of the interface for which address is queried
