@@ -8,6 +8,94 @@
 
 Пусто.
 
+## [v13-nethunter-beta] — 2026-12-08
+
+Закрытие находок глубокого аудита v12 (FLOP-014). Исправлены DEEP-01 и
+DEEP-03, остальные находки зафиксированы.
+
+### Fixed
+
+- **DEEP-01 (Medium, Wi-Fi).** `wma_inject_init()` использовал
+  `qdf_atomic_inc_return(&g_inject_state) != 1` как проверку «кто первый», но
+  возвращаемое значение `2` совпадало с `WMA_INJECT_STATE_READY`. Второй
+  параллельный вызывающий видел «готово» и работал с ещё не созданными
+  списком, спинлоком и work. Теперь состояние трёхступенчатое
+  (`UNINIT 0` → `INIT 1` → `READY 2`), захват через
+  `atomic_cmpxchg(UNINIT, INIT)`, `READY` выставляется после создания объектов.
+  Функция `wma_inject_lazy_init()` удалена: инициализация происходит только в
+  `wma_start()`, а `ndo_start_xmit` лишь проверяет `wma_inject_ready()`.
+  Попутно убран захват `g_inject_lock` на пути отказа инициализации — лок в
+  этот момент мог быть не создан.
+  - **Барьеры памяти.** `atomic_set`/`atomic_read` на arm64 — это relaxed
+    `WRITE_ONCE`/`READ_ONCE`, поэтому прежний комментарий «никто не увидит
+    READY раньше очереди» гарантию не обеспечивал: другой CPU мог прочитать
+    флаг, не увидев результат `qdf_list_create()`, и разыменовать
+    `NULL anchor.prev` в `list_add_tail()`. Добавлены парные `qdf_wmb()`
+    перед публикацией READY и `qdf_rmb()` после её наблюдения.
+- **DEEP-03 (Medium, USB userspace).** `usb_arsenal.sh` больше не исполняет
+  (`source`) state-файл. `read_state()` принимает файл только с владельцем
+  `root:root` и режимом `600`/`400`, разбирает `prev_gadget`/`prev_udc` через
+  `sed` и валидирует набор символов (без ведущей точки и без `..`).
+  `save_state()` пишет через `umask 077` и выставляет `chown root:root` +
+  `chmod 600`.
+  - **CWE-59, symlink в world-writable каталоге.** Root писал в
+    `/data/local/tmp/{usb_arsenal.state,usb_arsenal.log,usb_arsenal.mode}` по
+    предсказуемым путям: подложенный симлинк перенаправлял запись в
+    произвольный файл. Добавлен `drop_symlink()` перед каждой такой записью,
+    а `read_state()` отказывается читать симлинк.
+  - **`usb_arsenal.mode` без проверки владельца.** `cmd_boot()` применял
+    сохранённый режим, не проверяя, кто создал файл, поэтому локальный
+    пользователь мог заставить root поднять произвольный гаджет (например,
+    HID-клавиатуру) при каждой загрузке. Теперь режим применяется только из
+    файла с владельцем `root:root` и правами `600`/`400`; `cmd_persist()`
+    создаёт его с теми же правами.
+
+### Security
+
+- `security-reports/deep-audit-v12.md` опубликован в разделе
+  [Безопасность](security.md).
+- **DEEP-04** (`ksu_handle_setresuid`) — принятый риск: код upstream
+  KernelSU-Next, фикс ожидается в `rifsxd/KernelSU-Next`. Подробности в
+  отчёте, раздел «Accepted Risk: DEEP-04».
+
+### Changed
+
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` → `v13` /
+  `versionCode=13`.
+- **`usb_arsenal.sh` переехал в `scripts/usb_arsenal.sh`** и теперь
+  отслеживается git. Раньше файл жил untracked внутри клона AnyKernel3, то есть
+  правки в него не попадали в историю. `build.sh` получил шаг упаковки: копирует
+  его в `AnyKernel3/modules/` и собирает ZIP через `scripts/make_zip.sh`.
+- **`scripts/make_zip.sh`** — упаковщик с самопроверкой: удаляет `.ko` от
+  прошлой сборки, сверяет `wlan.ko` с `out/` и `usb_arsenal.sh` внутри архива с
+  его источником; при расхождении падает. Без этого ZIP уехал бы с `wlan.ko`
+  от v12, то есть без фикса DEEP-01, при формально пройденных гейтах.
+- `README.md`: имя ZIP-архива → `v13`.
+
+### Verified
+
+- `wlan.ko`: 0 ошибок, 0 предупреждений в `hdd/` и `wma/`.
+- Gate Build: `./build.sh ksu` и `./build.sh noksu` → ALL GATES PASSED.
+- Gate DEEP-01: `cmpxchg` в `wma_frame_inject.c` присутствует, `lazy_init` —
+  0 вхождений.
+- Gate DEEP-03: `. "$STATE"` — 0 вхождений, `sh -n` чистый; матрица
+  «владелец × режим × содержимое» отбрасывает подложенный файл.
+- `mkdocs build --strict` — 0 ошибок, 0 предупреждений.
+
+### Known Issues
+
+- **DEEP-02 (Low).** Гонка между проверкой `wma_inject_ready()` и постановкой
+  work в `wma_inject_frame_via_vdev()` против `wma_inject_deinit()`: при SSR
+  или выгрузке модуля во время активной инъекции кадр может попасть в очередь
+  после уничтожения work. Окно узкое, требуется воспроизведение на железе.
+- **DEEP-05 (Medium).** `CONFIG_USER_NS=y` на 4.14, где нет
+  `CONFIG_USER_NS_UNPRIVILEGED`. Митигация: `sysctl -w
+  user.max_user_namespaces=0` (описана в README и разделе Docker).
+- **DEEP-06 (Low).** Wakelock монитора не отпускается в monitor-ветке
+  `hdd_stop_adapter()`: после `ip link down` он остаётся до SSR или
+  перезагрузки (расход батареи, не memory safety).
+- SEC-04, SEC-05, SEC-09, SEC-10, NIT-2 — без изменений с v12.
+
 ## [v12-nethunter-beta] — 2026-12-08
 
 Live Monitor Mode без перезагрузки чипа, исправление wakelock, переработка

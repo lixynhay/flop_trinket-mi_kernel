@@ -10,11 +10,13 @@
 #   NO_CCACHE=1   disable ccache
 #   SKIP_GATES=1  skip gate_check.sh
 #
-# Output: out/arch/arm64/boot/{Image.gz-dtb,dtbo.img}, out/**/*.ko
+# Output: out/arch/arm64/boot/{Image.gz-dtb,dtbo.img}, out/**/*.ko,
+#         ../dist/FlopKernel_NetHunter_willow_<VERSION>_<KSU|NoKSU>.zip
 
 set -euo pipefail
 
 VARIANT="${1:-}"
+VERSION="${VERSION:-v13}"
 case "$VARIANT" in
 ksu)   DEFCONFIG=vendor/trinket_defconfig ;;
 noksu) DEFCONFIG=vendor/trinket_noksu_defconfig ;;
@@ -81,7 +83,7 @@ printf '[build] jobs:      %s\n' "$JOBS"
 START=$(date +%s)
 
 # ---------------------------------------------------------------- 1. config
-printf '[build] 1/5 defconfig\n'
+printf '[build] 1/6 defconfig\n'
 make -j"$JOBS" "${MAKE_ARGS[@]}" \
 	"$DEFCONFIG" \
 	vendor/xiaomi-trinket.config \
@@ -90,22 +92,28 @@ make -j"$JOBS" "${MAKE_ARGS[@]}" \
 
 # ---------------------------------------------------------------- 2. dtbs
 # Must be a separate pass: Image.gz-dtb embeds DTBs produced by this step.
-printf '[build] 2/5 dtbs\n'
+printf '[build] 2/6 dtbs\n'
 make -j"$JOBS" "${MAKE_ARGS[@]}" dtbs
 
 # ---------------------------------------------------------------- 3. kernel
-printf '[build] 3/5 kernel + modules\n'
+printf '[build] 3/6 kernel + modules\n'
 make -j"$JOBS" "${MAKE_ARGS[@]}" Image.gz-dtb modules
 
 # ---------------------------------------------------------------- 4. image
-printf '[build] 4/5 Image.gz-dtb\n'
+printf '[build] 4/6 Image.gz-dtb\n'
 make -j"$JOBS" "${MAKE_ARGS[@]}" Image.gz-dtb
 
 # ---------------------------------------------------------------- 5. dtbo
-printf '[build] 5/5 dtbo.img\n'
+printf '[build] 5/6 dtbo.img\n'
 python3 scripts/dtc/libfdt/mkdtboimg.py create out/arch/arm64/boot/dtbo.img \
 	--custom0=0x00000000 --custom1=0x00000000 --page_size=4096 \
 	out/arch/arm64/boot/dts/xiaomi/ginkgo-trinket-overlay.dtbo
+
+# ---------------------------------------------------------------- 6. package
+# usb_arsenal.sh has a single source of truth in scripts/; it is copied into
+# AnyKernel3/modules/ here so the flashable zip always carries the tracked copy.
+printf '[build] 6/6 package\n'
+bash scripts/make_zip.sh "$VARIANT" "$VERSION"
 
 ELAPSED=$(( $(date +%s) - START ))
 

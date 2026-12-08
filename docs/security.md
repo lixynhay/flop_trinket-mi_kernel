@@ -28,6 +28,33 @@
 `pdev->monitor_vdev` без NULL-check (`dp_main.c:6958`, предсуществующее,
 перенесено на v13).
 
+## Глубокий аудит v12 (FLOP-014)
+
+`security-reports/deep-audit-v12.md` — статический аудит всех кастомных
+модификаций v12: Wi-Fi (qcacld-3.0 + mac80211), USB Gadget, Docker/namespaces,
+KernelSU/SUSFS. Покрыты все четыре подсистемы; для `qcacld-3.0` построен
+отдельный граф вызовов (27 813 узлов), потому что основной граф его не
+содержит.
+
+| ID | Severity | Дефект | Статус |
+|---|---|---|---|
+| DEEP-01 | Medium | `wma_inject_init()`: `atomic_inc_return() != 1` и `READY = 2` — второй параллельный вызывающий видел «готово» и работал с неинициализированными списком, спинлоком и work | исправлено в v13 |
+| DEEP-02 | Low | гонка enqueue/deinit при SSR или выгрузке модуля | известно, v14 |
+| DEEP-03 | Medium | `usb_arsenal.sh` исполнял (`source`) state-файл из `/data/local/tmp`, писабельного shell-пользователем | исправлено в v13 |
+| DEEP-04 | Medium | `ksu_handle_setresuid()` выполняет `disable_seccomp()` и `ksu_install_fd()` до проверки прав (upstream KernelSU-Next) | принятый риск |
+| DEEP-05 | Medium | `CONFIG_USER_NS=y` на 4.14 без `USER_NS_UNPRIVILEGED` | митигация в README |
+| DEEP-06 | Low | wakelock монитора не отпускается при `ip link down` | известно, v14 |
+
+Critical и High не найдено. Проверено без находок: границы `f_hid`
+report descriptor и EP0-буфера, SCSI LBA и CBW в `f_mass_storage`, `ifname` в
+`u_ether`, отсутствие `FS_USERNS_MOUNT` у overlayfs, таблица прав ioctl в KSU,
+root-гейт SUSFS, refcount и владение nbuf в инъекции, а также `wma_fill_tx_stats`
+(upstream-фикс OOB в tx_stats в дереве уже присутствует).
+
+Номера CVE для наших путей не подтверждены: Context7 не содержит qcacld-3.0 и
+документации ядра, `websearch` недоступен. Сверка велась по сообщениям коммитов
+upstream через GitHub API; номера не выдумывались.
+
 ## Исправленные дефекты v9
 
 - **RTNL deadlock**: `__hdd_mon_open()` под `ASSERT_RTNL` вызывал

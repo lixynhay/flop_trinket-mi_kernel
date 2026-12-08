@@ -55,7 +55,7 @@ A warm ccache build takes 89 s versus 321 s without a cache (4x). See
 ## Install
 
 1. Back up `boot` and `dtbo` (TWRP/OrangeFox → Backup).
-2. Flash `FlopKernel_NetHunter_willow_v12_KSU.zip` or `..._NoKSU.zip`.
+2. Flash `FlopKernel_NetHunter_willow_v13_KSU.zip` or `..._NoKSU.zip`.
 3. Wipe Cache / Dalvik.
 4. Reboot.
 

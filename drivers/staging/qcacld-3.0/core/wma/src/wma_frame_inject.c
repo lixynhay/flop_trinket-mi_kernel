@@ -59,6 +59,7 @@
 #include "ani_global.h"
 #include "qdf_nbuf.h"
 #include "qdf_types.h"
+#include "qdf_util.h"
 #include "qdf_mem.h"
 #include "qdf_list.h"
 #include "qdf_lock.h"
@@ -84,12 +85,14 @@ struct wma_inject_node {
 };
 
 /*
- * Initialisation state. A plain bool lets two CPUs both observe
- * "not initialised" and both call qdf_list_create(), which silently drops
- * every frame already queued. The atomic claim below makes exactly one
- * caller the winner; everyone else drops its frame instead of racing.
+ * Initialisation state. Initialisation happens exactly once, from
+ * wma_start() in process context; the enqueue path only ever reads this.
+ * The claim uses atomic_cmpxchg() so a second wma_start() cannot run the
+ * init twice, and no caller can observe READY before the queue, spinlock and
+ * work item exist.
  */
 #define WMA_INJECT_STATE_UNINIT	0
+#define WMA_INJECT_STATE_INIT	1
 #define WMA_INJECT_STATE_READY	2
 
 static qdf_list_t g_inject_queue;
@@ -100,7 +103,18 @@ static struct wma_inject_stats g_inject_stats;
 
 static bool wma_inject_ready(void)
 {
-	return qdf_atomic_read(&g_inject_state) == WMA_INJECT_STATE_READY;
+	if (qdf_atomic_read(&g_inject_state) != WMA_INJECT_STATE_READY)
+		return false;
+
+	/*
+	 * DEEP-01: pair with the qdf_wmb() in wma_inject_init(). atomic_read()
+	 * is a relaxed READ_ONCE on arm64, so without this barrier another CPU
+	 * could observe READY before the queue, spinlock and work item created
+	 * by the writer become visible.
+	 */
+	qdf_rmb();
+
+	return true;
 }
 
 static void wma_inject_worker(void *context);
@@ -108,47 +122,41 @@ static void wma_inject_worker(void *context);
 /**
  * wma_inject_init() - create the queue and worker
  *
- * Primary caller is wma_start() (process context). Safe to call repeatedly:
- * only the first caller wins the atomic claim.
+ * Called only from wma_start(), in process context. atomic_cmpxchg() makes
+ * the claim single-winner: the state moves UNINIT -> INIT -> READY, and no
+ * other thread can observe READY while the objects are still being built.
  *
  * Return: true if the queue is ready for use
  */
 static bool wma_inject_init(void)
 {
-	if (qdf_atomic_inc_return(&g_inject_state) != 1)
-		/* Already initialised, or another caller is doing it now. */
-		return wma_inject_ready();
+	int prev;
+
+	prev = atomic_cmpxchg(&g_inject_state, WMA_INJECT_STATE_UNINIT,
+			      WMA_INJECT_STATE_INIT);
+	if (prev == WMA_INJECT_STATE_READY)
+		return true;
+	if (prev != WMA_INJECT_STATE_UNINIT) {
+		/* Another initialisation is in flight. */
+		return false;
+	}
 
 	qdf_spinlock_create(&g_inject_lock);
 	qdf_list_create(&g_inject_queue, WMA_INJECT_QUEUE_DEPTH);
 	qdf_create_work(0, &g_inject_work, wma_inject_worker, NULL);
 
+	/*
+	 * DEEP-01: publish the objects before the flag. atomic_set() is a
+	 * relaxed WRITE_ONCE on arm64, so this barrier is what makes the
+	 * "no caller can observe READY before the queue exists" guarantee
+	 * actually hold.
+	 */
+	qdf_wmb();
 	qdf_atomic_set(&g_inject_state, WMA_INJECT_STATE_READY);
 
 	WMA_LOGI("wma_inject: queue initialised, depth %d",
 		 WMA_INJECT_QUEUE_DEPTH);
 	return true;
-}
-
-/**
- * wma_inject_lazy_init() - fallback init from the atomic enqueue path
- *
- * ndo_start_xmit is serialized per queue, but with NUM_TX_QUEUES > 1, init
- * can race. Protected by atomic g_inject_state.
- *
- * Return: true if the queue is ready, false if this caller must drop the frame
- */
-static bool wma_inject_lazy_init(void)
-{
-	if (qdf_likely(wma_inject_ready()))
-		return true;
-
-	/*
-	 * Fallback only: normal initialisation happens in wma_start(). If we
-	 * lose the claim race, drop the frame rather than spin in atomic
-	 * context -- the queue becomes usable momentarily anyway.
-	 */
-	return wma_inject_init();
 }
 
 /**
@@ -396,15 +404,13 @@ QDF_STATUS wma_inject_frame_via_vdev(void *wma_context, uint8_t tx_vdev_id,
 	}
 
 	/*
-	 * SEC-03: if initialisation is still in flight on another CPU, drop
-	 * this frame instead of touching a half-built queue.
+	 * DEEP-01: the queue is initialised once, from wma_start(). The
+	 * enqueue path never initialises and never takes g_inject_lock while
+	 * the state is not READY -- doing so would touch an uninitialised
+	 * spinlock.
 	 */
-	if (!wma_inject_lazy_init()) {
-		qdf_spin_lock_bh(&g_inject_lock);
-		g_inject_stats.dropped_invalid++;
-		qdf_spin_unlock_bh(&g_inject_lock);
+	if (!wma_inject_ready())
 		return QDF_STATUS_E_AGAIN;
-	}
 
 	/* Backpressure: refuse new frames when the queue is saturated. */
 	qdf_spin_lock_bh(&g_inject_lock);
