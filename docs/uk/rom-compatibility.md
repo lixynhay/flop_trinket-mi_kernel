@@ -90,8 +90,8 @@ version of symbol` або `no symbol version for`, причина саме в ц
 
 ### 3. Файлові системи
 
-Прошивка має використовувати ФС, які ядро вміє монтувати: **ext4** або
-**F2FS**. EROFS і SquashFS у цій збірці вимкнені — див. «Відомі обмеження».
+Прошивка має використовувати ФС, які ядро вміє монтувати: **ext4**,
+**F2FS**, **EROFS** або **SquashFS**. Усі чотири увімкнені починаючи з v14.
 
 ### 4. Динамічні розділи
 
@@ -148,11 +148,12 @@ llvm-nm out/vmlinux | grep dm_linear_ctr
 
 ## Відомі обмеження
 
-- **EROFS вимкнено.** `# CONFIG_EROFS_FS is not set`, хоча джерела лежать у
-  `fs/erofs`, а стоковий `trinket-perf_defconfig:5461` його вмикає. Прошивка з
-  образами `system`/`vendor` в EROFS **не змонтує їх** — буде бутлуп. Лікується
-  вмиканням опції в наступній збірці; повідомте, якщо ваш ROM на EROFS.
-- **SquashFS вимкнено** (`# CONFIG_SQUASHFS is not set`).
+- **EROFS і SquashFS були вимкнені до v14.** У v13 стояло
+  `# CONFIG_EROFS_FS is not set` і `# CONFIG_SQUASHFS is not set`, хоча джерела
+  лежать у дереві, а стоковий `trinket-perf_defconfig:5461` вмикає EROFS.
+  Прошивка з образами в EROFS не могла їх змонтувати. Починаючи з v14 обидві ФС
+  увімкнені (`CONFIG_EROFS_FS=y`, `CONFIG_SQUASHFS=y`), перевірка —
+  `grep EROFS /proc/filesystems` на пристрої.
 - **AVB-таргети вимкнені** (див. вище).
 - **Blind build.** Ядро не запускалося на пристрої. Усе вище — статичний аналіз
   конфігурації та символів, а не результат тестів.
@@ -189,7 +190,7 @@ llvm-nm out/vmlinux | grep dm_linear_ctr
 | **AOSP 11-13** (dynamic partitions, super) | Архітектурно сумісно | `dm-linear`/`dm-verity`/`dm-crypt` є; PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs увімкнені. Потрібен збіг `vermagic` і `MODVERSIONS` |
 | **AOSP 14-17** (dynamic partitions) | Архітектурно сумісно | те саме ядро 4.14 і той самий набір опцій; ті самі умови щодо `vermagic`/`MODVERSIONS` |
 | **LineageOS, crDroid, PixelExperience, Project Infinity X** | Рекомендується (AOSP vendor) | зазвичай збираються з форку стокового дерева trinket, тому `vermagic` і конфіг модулів збігаються; перевіряється через `uname -r` |
-| **AOSP-прошивка на EROFS** | Не запрацює без перезбирання | `CONFIG_EROFS_FS` вимкнено |
+| **AOSP-прошивка на EROFS / SquashFS** | Архітектурно сумісно з v14 | `CONFIG_EROFS_FS=y`, `CONFIG_SQUASHFS=y` з v14; у v13 обидві опції були вимкнені |
 | **Прошивка з перевіркою AVB через `vbmeta`** | Може не змонтувати розділи | `DM_VERITY_AVB`/`DM_ANDROID_VERITY` вимкнені |
 | **MIUI / HyperOS та їх порти** | Не підтримується (ризик бутлупа) | CRC вендорних модулів, MIUI-специфічні інтерфейси, AVB/dm-verity |
 
@@ -217,7 +218,8 @@ adb shell ls /vendor/lib/modules
 ```
 
 Якщо `uname -r` не `4.14.357` — вендорні модулі, найімовірніше, не підійдуть.
-Якщо в списку ФС є `erofs`, а образи в EROFS — ця збірка не підійде.
+Якщо в списку ФС є `erofs` — v14 його підтримує; на v13 такі образи не
+монтувалися.
 
 Після встановлення, якщо щось не так:
 
@@ -236,8 +238,8 @@ adb shell dmesg | tail -100
   їхнє ядро — `4.14.357`, а вендорні модулі зібрані з відповідним конфігом, на
   ext4/F2FS.
 - **Не підтримується:** MIUI, HyperOS та їх порти.
-- **Потребує перезбирання:** прошивки з EROFS або SquashFS, а також із
-  AVB-перевіркою через `vbmeta`.
+- **Потребує перезбирання:** лише прошивки з AVB-перевіркою через `vbmeta`
+  (EROFS і SquashFS підтримані з v14).
 
 Якщо ваша прошивка не запустилася — додайте `dmesg` і вивід `uname -r`; за ними
 видно, чого не вистачило.

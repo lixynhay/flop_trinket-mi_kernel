@@ -16,7 +16,7 @@
 set -euo pipefail
 
 VARIANT="${1:-}"
-VERSION="${VERSION:-v13}"
+VERSION="${VERSION:-v14}"
 case "$VARIANT" in
 ksu)   DEFCONFIG=vendor/trinket_defconfig ;;
 noksu) DEFCONFIG=vendor/trinket_noksu_defconfig ;;

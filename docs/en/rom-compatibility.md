@@ -91,8 +91,8 @@ version for` after installing, this is the cause.
 
 ### 3. Filesystems
 
-The ROM must use filesystems this kernel can mount: **ext4** or **F2FS**.
-EROFS and SquashFS are disabled in this build — see "Known limitations".
+The ROM must use filesystems this kernel can mount: **ext4**, **F2FS**,
+**EROFS** or **SquashFS**. All four are enabled from v14 on.
 
 ### 4. Dynamic partitions
 
@@ -149,12 +149,12 @@ GKI or `vendor_boot`, so the boot image stays a single-section `boot`
 
 ## Known limitations
 
-- **EROFS is disabled.** `# CONFIG_EROFS_FS is not set`, even though the
-  sources are in `fs/erofs` and the stock `trinket-perf_defconfig:5461` enables
-  it. A ROM with EROFS `system`/`vendor` images **cannot mount them** and will
-  bootloop. Fixable by enabling the option in a future build; tell us if your
-  ROM is on EROFS.
-- **SquashFS is disabled** (`# CONFIG_SQUASHFS is not set`).
+- **EROFS and SquashFS were disabled before v14.** v13 had
+  `# CONFIG_EROFS_FS is not set` and `# CONFIG_SQUASHFS is not set`, even though
+  the sources are in the tree and the stock `trinket-perf_defconfig:5461`
+  enables EROFS. A ROM with EROFS images could not mount them. From v14 on both
+  are enabled (`CONFIG_EROFS_FS=y`, `CONFIG_SQUASHFS=y`); verify with
+  `grep EROFS /proc/filesystems` on the device.
 - **AVB targets are disabled** (see above).
 - **Blind build.** The kernel has not run on hardware. Everything above is a
   static analysis of the configuration and symbols, not a test result.
@@ -190,7 +190,7 @@ MIUI ports and HyperOS inherit the same limitations.
 | **AOSP 11-13** (dynamic partitions, super) | Architecturally compatible | `dm-linear`/`dm-verity`/`dm-crypt` present; PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs enabled. Requires matching `vermagic` and `MODVERSIONS` |
 | **AOSP 14-17** (dynamic partitions) | Architecturally compatible | same 4.14 kernel and same option set; same `vermagic`/`MODVERSIONS` conditions |
 | **LineageOS, crDroid, PixelExperience, Project Infinity X** | Recommended (AOSP vendor) | usually built from a fork of the stock trinket tree, so `vermagic` and the module config match; verify with `uname -r` |
-| **AOSP ROM on EROFS** | Will not work without a rebuild | `CONFIG_EROFS_FS` is off |
+| **AOSP ROM on EROFS / SquashFS** | Architecturally compatible from v14 | `CONFIG_EROFS_FS=y`, `CONFIG_SQUASHFS=y` from v14; both were off in v13 |
 | **ROM verifying AVB through `vbmeta`** | May fail to mount partitions | `DM_VERITY_AVB`/`DM_ANDROID_VERITY` are off |
 | **MIUI / HyperOS and their ports** | Not supported (bootloop risk) | vendor module CRCs, MIUI-specific interfaces, AVB/dm-verity |
 
@@ -218,8 +218,8 @@ adb shell ls /vendor/lib/modules
 ```
 
 If `uname -r` is not `4.14.357`, the vendor modules most likely will not match.
-If `erofs` is in the filesystem list and the images are EROFS, this build will
-not work.
+If `erofs` is in the filesystem list, v14 supports it; v13 could not mount such
+images.
 
 After installing, if something is wrong:
 
@@ -238,8 +238,8 @@ problem) or mount errors (filesystem problem).
   their kernel is `4.14.357` and their vendor modules are built with a matching
   config, on ext4/F2FS.
 - **Not supported:** MIUI, HyperOS and their ports.
-- **Needs a rebuild:** ROMs using EROFS or SquashFS, and ROMs verifying AVB
-  through `vbmeta`.
+- **Needs a rebuild:** only ROMs verifying AVB through `vbmeta` (EROFS and
+  SquashFS are supported from v14).
 
 If your ROM does not boot, attach `dmesg` and the output of `uname -r`; they
 show what was missing.

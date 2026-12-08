@@ -55,7 +55,7 @@ A warm ccache build takes 89 s versus 321 s without a cache (4x). See
 ## Install
 
 1. Back up `boot` and `dtbo` (TWRP/OrangeFox → Backup).
-2. Flash `FlopKernel_NetHunter_willow_v13_KSU.zip` or `..._NoKSU.zip`.
+2. Flash `FlopKernel_NetHunter_willow_v14_KSU.zip` or `..._NoKSU.zip`.
 3. Wipe Cache / Dalvik.
 4. Reboot.
 
@@ -87,9 +87,11 @@ MIUI and HyperOS are out of scope for three reasons: their vendor modules fail
 the CRC check, MIUI expects its own kernel interfaces, and its AVB/dm-verity is
 keyed to the stock kernel.
 
-Known gaps: `CONFIG_EROFS_FS` and `CONFIG_SQUASHFS` are off, and the AVB targets
-(`DM_VERITY_AVB`, `DM_ANDROID_VERITY`) are off, so a ROM whose images are EROFS,
-or which verifies AVB through `vbmeta`, will not mount.
+Filesystems: ext4, F2FS, EROFS and SquashFS are all enabled from v14 (v13 could
+not mount EROFS or SquashFS images at all).
+
+Known gap: the AVB targets (`DM_VERITY_AVB`, `DM_ANDROID_VERITY`) are off, so a
+ROM that verifies integrity through `vbmeta` may fail to mount its partitions.
 Full details and a pre-flight checklist: [ROM compatibility](docs/rom-compatibility.md).
 
 ## Constraints

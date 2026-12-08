@@ -525,6 +525,51 @@ fi
 
 echo
 echo "=============================================================="
+echo " Gate 8: ROM filesystems (EROFS / SquashFS)"
+echo "=============================================================="
+FS_CFG="$OUT/.config"
+if [ -f "$FS_CFG" ]; then
+  for sym in EROFS_FS EROFS_FS_XATTR EROFS_FS_POSIX_ACL EROFS_FS_SECURITY \
+             EROFS_FS_ZIP SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB; do
+    if grep -qx "CONFIG_$sym=y" "$FS_CFG"; then
+      ok "fs: CONFIG_$sym=y"
+    else
+      bad "fs: CONFIG_$sym is not =y (ROM image will not mount)"
+    fi
+  done
+  # EROFS_FS_ZIP and SQUASHFS_ZLIB select these; check they really landed.
+  for sym in LZ4_DECOMPRESS ZLIB_INFLATE; do
+    if grep -qx "CONFIG_$sym=y" "$FS_CFG"; then
+      ok "fs: CONFIG_$sym=y (decompressor)"
+    else
+      bad "fs: CONFIG_$sym is not =y (compressed images unreadable)"
+    fi
+  done
+else
+  bad "skipped: $FS_CFG missing"
+fi
+
+# Config symbols alone do not prove the code is linked in: check vmlinux.
+if [ -f "$OUT/vmlinux" ]; then
+  for fs in erofs squashfs; do
+    n=$(nm "$OUT/vmlinux" 2>/dev/null | grep -cE " [Tt] ${fs}_")
+    if [ "${n:-0}" -gt 0 ]; then
+      ok "fs: $fs symbols in vmlinux ($n)"
+    else
+      bad "fs: no $fs symbols in vmlinux (option set but code absent)"
+    fi
+  done
+  for name in erofs squashfs; do
+    if strings "$OUT/vmlinux" 2>/dev/null | grep -qx "$name"; then
+      ok "fs: '$name' filesystem name registered"
+    else
+      bad "fs: '$name' filesystem name not registered"
+    fi
+  done
+fi
+
+echo
+echo "=============================================================="
 if [ "$fail" -eq 0 ]; then
   echo " RESULT: ALL GATES PASSED"
 else

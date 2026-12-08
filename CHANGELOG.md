@@ -8,6 +8,57 @@
 
 Пусто.
 
+## [v14-nethunter-beta] — 2026-12-08
+
+Критическое исправление совместимости с прошивками: включены EROFS и SquashFS.
+
+### Fixed
+
+- **EROFS не монтировался (Critical для AOSP 11+).** В `trinket_defconfig` не
+  было `CONFIG_EROFS_FS`, хотя исходники лежат в `fs/erofs`, а стоковый
+  `trinket-perf_defconfig:5461` его включает. Прошивка с образами
+  `system`/`vendor` в EROFS не могла их смонтировать — бутлуп на старте.
+  Включено: `CONFIG_EROFS_FS=y`, `EROFS_FS_XATTR`, `EROFS_FS_POSIX_ACL`,
+  `EROFS_FS_SECURITY`, `EROFS_FS_ZIP` (последний требует `LZ4_DECOMPRESS`,
+  который уже был в конфиге).
+- **SquashFS не монтировался.** Включено: `CONFIG_SQUASHFS=y`,
+  `SQUASHFS_XATTR`, `SQUASHFS_ZLIB` (`select ZLIB_INFLATE`).
+- **NoKSU-вариант остался бы без обеих ФС.** `trinket_noksu_defconfig` — не
+  include, а самостоятельный файл на 872 строки, поэтому тот же блок добавлен
+  и туда. Без этого «критический фикс» действовал бы только на KSU-сборку.
+
+### Added
+
+- **Правило в `AGENTS.md`:** любое техническое утверждение в документации
+  должно быть подтверждено выводом команды (`grep`, `nm`, `objdump`,
+  `file:line`). Появилось после того, как дважды в документацию попали
+  утверждения о коде этого же репозитория, написанные по памяти (FLOP-015,
+  FLOP-016).
+
+### Changed
+
+- `build.sh`: `VERSION` по умолчанию → `v14`.
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` → `v14` /
+  `versionCode=14`.
+- `README.md`, `docs/{,en/,uk/}rom-compatibility.md`: EROFS и SquashFS
+  переведены из «Известных ограничений» в поддерживаемые ФС; в таблице
+  совместимости строка про EROFS получила статус «архитектурно совместимо
+  с v14».
+
+### Verified
+
+- Gate Build: `./build.sh ksu` и `./build.sh noksu` → ALL GATES PASSED.
+- `CONFIG_EROFS_FS=y` и `CONFIG_SQUASHFS=y` в `resolved.config` обеих сборок.
+- Символы `erofs_*` и `squashfs_*` присутствуют в `vmlinux`.
+
+### Known Issues
+
+- **AVB-таргеты выключены** (`CONFIG_DM_VERITY_AVB`, `CONFIG_DM_ANDROID_VERITY`).
+  Прошивки, проверяющие целостность через `vbmeta`, могут не смонтировать
+  разделы. Перенесено на v15.
+- DEEP-02, DEEP-05, DEEP-06 — без изменений с v13.
+- SEC-04, SEC-05, SEC-09, SEC-10, NIT-2 — без изменений.
+
 ## [v13-nethunter-beta] — 2026-12-08
 
 Закрытие находок глубокого аудита v12 (FLOP-014). Исправлены DEEP-01 и
