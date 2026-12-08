@@ -48,6 +48,19 @@ Monitor mode включается записью `4` в `/sys/module/wlan/parame
 
 `CONFIG_USER_NS=y` расширяет поверхность локальных атак; включать осознанно.
 
+
+> **Митигация эскалации привилегий.** В ядре 4.14 нет
+> `CONFIG_USER_NS_UNPRIVILEGED` и Debian-патча `kernel.unprivileged_userns_clone`,
+> поэтому единственный доступный ограничитель — счётчик user namespaces:
+>
+> ```sh
+> sysctl -w user.max_user_namespaces=0
+> ```
+>
+> Значение `0` полностью запрещает создание user namespaces непривилегированными
+> процессами (и, как следствие, `unshare -U` / rootless-контейнеры). Если Docker
+> нужен — вместо `0` задайте небольшой лимит, например `100`.
+
 ## USB Gadget
 
 `mass_storage`, `rndis`, `ecm`, `ecm_subset`, `serial` (`gser`), `acm`, `hid`

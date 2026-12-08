@@ -50,6 +50,19 @@ The NoKSU variant contains no KernelSU/SUSFS symbols or strings.
 
 `CONFIG_USER_NS=y` widens the local attack surface; enable deliberately.
 
+
+> **Privilege-escalation mitigation.** Kernel 4.14 has neither
+> `CONFIG_USER_NS_UNPRIVILEGED` nor the Debian `kernel.unprivileged_userns_clone`
+> patch, so the only available knob is the user-namespace counter:
+>
+> ```sh
+> sysctl -w user.max_user_namespaces=0
+> ```
+>
+> `0` blocks unprivileged user-namespace creation entirely (and therefore
+> `unshare -U` and rootless containers). If Docker is needed, use a small limit
+> such as `100` instead of `0`.
+
 ## USB Gadget
 
 `mass_storage`, `rndis`, `ecm`, `ecm_subset`, `serial` (`gser`), `acm`, `hid`
