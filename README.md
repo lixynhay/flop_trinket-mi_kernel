@@ -67,17 +67,30 @@ KernelSU, and without a root manager `post-fs-data.sh` cannot load `wlan.ko`.
 **Built for AOSP 11-17 (LineageOS, crDroid, PixelExperience, Project Infinity X).
 MIUI/HyperOS are NOT supported.**
 
-The zip replaces only the kernel inside your ROM's `boot` image — it never
-touches `system`, `vendor` or `data`, so it inherits the ROM's userspace. The
-kernel covers dynamic partitions (`dm-linear`, `dm-verity`, `dm-crypt`) and the
-Android 10+ requirements (PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs).
+The zip replaces the kernel and DTB inside your ROM's `boot` image, flashes
+`dtbo`, and installs a systemless module into `/data/adb`. It does not modify
+the `system` or `vendor` partitions and does not patch `vbmeta`, so it inherits
+the ROM's userspace and its vendor kernel modules. Dynamic partitions are
+covered (`dm-linear`, `dm-verity`, `dm-crypt`), as are the Android 10+
+requirements (PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs).
 
-MIUI and HyperOS are out of scope for three reasons: `CONFIG_MODVERSIONS`
-makes their vendor modules fail the CRC check against this kernel, MIUI expects
-its own kernel interfaces, and its AVB/dm-verity is keyed to the stock kernel.
+Two conditions decide whether the ROM's vendor modules load at all, and both
+must be checked before flashing:
 
-Known gap: `CONFIG_EROFS_FS` is off, so a ROM whose images are EROFS will not
-mount. Full details and a pre-flight checklist: [ROM compatibility](docs/rom-compatibility.md).
+- **`vermagic` must match.** Our modules are `4.14.357`; `adb shell uname -r`
+  must report the same.
+- **`CONFIG_MODVERSIONS` must match.** This kernel has it on, with
+  `MODULE_FORCE_LOAD` off, so a module built without `__versions` is rejected
+  (`kernel/module.c:1297-1298`). The stock `trinket-perf_defconfig` has it off.
+
+MIUI and HyperOS are out of scope for three reasons: their vendor modules fail
+the CRC check, MIUI expects its own kernel interfaces, and its AVB/dm-verity is
+keyed to the stock kernel.
+
+Known gaps: `CONFIG_EROFS_FS` and `CONFIG_SQUASHFS` are off, and the AVB targets
+(`DM_VERITY_AVB`, `DM_ANDROID_VERITY`) are off, so a ROM whose images are EROFS,
+or which verifies AVB through `vbmeta`, will not mount.
+Full details and a pre-flight checklist: [ROM compatibility](docs/rom-compatibility.md).
 
 ## Constraints
 
