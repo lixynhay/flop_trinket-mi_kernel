@@ -43,6 +43,7 @@ nav:
   - index.md
   - build.md
   - features.md
+  - rom-compatibility.md
   - testing.md
   - security.md
   - benchmarks.md
@@ -63,6 +64,7 @@ plugins:
             index.md: Главная
             build.md: Сборка
             features.md: Возможности
+            rom-compatibility.md: Совместимость
             testing.md: Тестирование
             security.md: Безопасность
             benchmarks.md: Бенчмарки
@@ -73,6 +75,7 @@ plugins:
             index.md: Home
             build.md: Build
             features.md: Features
+            rom-compatibility.md: Compatibility
             testing.md: Testing
             security.md: Security
             benchmarks.md: Benchmarks
@@ -83,6 +86,7 @@ plugins:
             index.md: Головна
             build.md: Збірка
             features.md: Можливості
+            rom-compatibility.md: Сумісність
             testing.md: Тестування
             security.md: Безпека
             benchmarks.md: Бенчмарки

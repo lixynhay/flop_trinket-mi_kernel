@@ -62,12 +62,29 @@ A warm ccache build takes 89 s versus 321 s without a cache (4x). See
 The NoKSU variant requires a separate Magisk install: the kernel contains no
 KernelSU, and without a root manager `post-fs-data.sh` cannot load `wlan.ko`.
 
+## ROM compatibility
+
+**Built for AOSP 11-17 (LineageOS, crDroid, PixelExperience, Project Infinity X).
+MIUI/HyperOS are NOT supported.**
+
+The zip replaces only the kernel inside your ROM's `boot` image — it never
+touches `system`, `vendor` or `data`, so it inherits the ROM's userspace. The
+kernel covers dynamic partitions (`dm-linear`, `dm-verity`, `dm-crypt`) and the
+Android 10+ requirements (PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs).
+
+MIUI and HyperOS are out of scope for three reasons: `CONFIG_MODVERSIONS`
+makes their vendor modules fail the CRC check against this kernel, MIUI expects
+its own kernel interfaces, and its AVB/dm-verity is keyed to the stock kernel.
+
+Known gap: `CONFIG_EROFS_FS` is off, so a ROM whose images are EROFS will not
+mount. Full details and a pre-flight checklist: [ROM compatibility](docs/rom-compatibility.md).
+
 ## Constraints
 
 | Constraint | Detail |
 |---|---|
 | Blind build | No physical device; the kernel has not been tested on hardware. |
-| ROMs | AOSP Android 11–17 only. MIUI/HyperOS unsupported. |
+| ROMs | AOSP Android 11–17 only. MIUI/HyperOS unsupported — see [ROM compatibility](docs/rom-compatibility.md). |
 | WCN3990 | 2.4 GHz only (`BandCapability=1` in stock firmware). |
 | `con_mode` | Boot-time only for the legacy path; live switch is vdev-level. |
 | `wlan.ko` | Without the module loaded, Wi-Fi does not work at all. |
