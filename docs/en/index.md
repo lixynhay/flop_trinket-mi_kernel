@@ -4,6 +4,7 @@ Linux kernel for Xiaomi Redmi Note 8 / Note 8T (Qualcomm trinket platform).
 
 | Parameter | Value |
 |---|---|
+| Version | `v14-nethunter-beta` |
 | Kernel version | `4.14.357-openela` |
 | Devices | `ginkgo` (Redmi Note 8), `willow` (Redmi Note 8T) |
 | SoC | Qualcomm SM6125 (trinket) |

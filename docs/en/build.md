@@ -8,7 +8,7 @@
 ```
 
 The script runs the full cycle: defconfig + fragments, `dtbs`, `Image.gz-dtb`,
-`modules`, `dtbo.img`, then `gate_check.sh`.
+`modules`, `dtbo.img`, ZIP packaging, then `gate_check.sh`.
 
 Defaults: `CCACHE_DIR=/dev/shm/ccache`, `CC="ccache clang"`, `-j$(nproc)`
 (capped at 12), `LD=aarch64-linux-gnu-ld`, `O=out` on ext4.
@@ -50,4 +50,4 @@ LLD produces a `vmlinux` ~869 KiB larger with an identical config.
 
 `gate_check.sh` verifies artifacts, DTB/DTBO, module vermagic, USB configfs
 symbols (Gate 4), qcacld monitor (Gate 5), KernelSU hook mode (Gate 6),
-Docker and the injection queue (Gate 7).
+Docker and the injection queue (Gate 7), EROFS and SquashFS (Gate 8).

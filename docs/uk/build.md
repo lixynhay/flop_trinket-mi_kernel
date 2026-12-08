@@ -8,7 +8,7 @@
 ```
 
 Скрипт виконує повний цикл: defconfig + фрагменти, `dtbs`, `Image.gz-dtb`,
-`modules`, `dtbo.img`, потім `gate_check.sh`.
+`modules`, `dtbo.img`, пакування ZIP, потім `gate_check.sh`.
 
 За замовчуванням: `CCACHE_DIR=/dev/shm/ccache`, `CC="ccache clang"`,
 `-j$(nproc)` (не більше 12), `LD=aarch64-linux-gnu-ld`, `O=out` на ext4.
@@ -51,4 +51,4 @@ LLD дає `vmlinux` більший на ~869 KiB за ідентичної ко
 
 `gate_check.sh` перевіряє артефакти, DTB/DTBO, vermagic усіх модулів,
 USB-configfs-символи (Gate 4), qcacld monitor (Gate 5), режим хука
-KernelSU (Gate 6), Docker і чергу ін'єкцій (Gate 7).
+KernelSU (Gate 6), Docker і чергу ін'єкцій (Gate 7), EROFS і SquashFS (Gate 8).

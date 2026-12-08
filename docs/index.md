@@ -4,6 +4,7 @@
 
 | Параметр | Значение |
 |---|---|
+| Версия | `v14-nethunter-beta` |
 | Версия ядра | `4.14.357-openela` |
 | Устройства | `ginkgo` (Redmi Note 8), `willow` (Redmi Note 8T) |
 | SoC | Qualcomm SM6125 (trinket) |
