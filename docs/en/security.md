@@ -30,6 +30,8 @@ deferred to v13).
 
 ## Deep audit v12 (FLOP-014)
 
+v13 build gates: [`security-reports/v13-gates.md`](https://github.com/lixynhay/flop_trinket-mi_kernel/blob/floppy-unity/security-reports/v13-gates.md) — 87 checks for KSU and 74 for NoKSU, all passed.
+
 `security-reports/deep-audit-v12.md` — a static audit of every custom
 modification in v12: Wi-Fi (qcacld-3.0 + mac80211), USB Gadget,
 Docker/namespaces, KernelSU/SUSFS. All four subsystems are covered; a separate

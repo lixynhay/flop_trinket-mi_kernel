@@ -30,6 +30,8 @@
 
 ## Глибокий аудит v12 (FLOP-014)
 
+Гейти збирання v13: [`security-reports/v13-gates.md`](https://github.com/lixynhay/flop_trinket-mi_kernel/blob/floppy-unity/security-reports/v13-gates.md) — 87 перевірок для KSU і 74 для NoKSU, усі пройдені.
+
 `security-reports/deep-audit-v12.md` — статичний аудит усіх кастомних
 модифікацій v12: Wi-Fi (qcacld-3.0 + mac80211), USB Gadget, Docker/namespaces,
 KernelSU/SUSFS. Покрито всі чотири підсистеми; для `qcacld-3.0` побудовано
