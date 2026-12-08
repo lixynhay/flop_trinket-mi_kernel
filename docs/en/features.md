@@ -63,6 +63,20 @@ The NoKSU variant contains no KernelSU/SUSFS symbols or strings.
 > `unshare -U` and rootless containers). If Docker is needed, use a small limit
 > such as `100` instead of `0`.
 
+## Filesystems
+
+| FS | Purpose |
+|---|---|
+| ext4 | `/system`, `/vendor` in most ROMs |
+| F2FS | `/data` |
+| **EROFS** (v14+) | compressed read-only `system`/`vendor` images in AOSP 11+ |
+| **SquashFS** (v14+) | alternative to EROFS in some legacy ROMs |
+
+EROFS is enabled with `XATTR`, `POSIX_ACL`, `SECURITY` and `ZIP` sub-options
+(the last pulls in `LZ4_DECOMPRESS`); SquashFS with `XATTR` and `ZLIB`.
+Before v14 neither filesystem was in the config, so a ROM with EROFS images
+could not mount them.
+
 ## USB Gadget
 
 `mass_storage`, `rndis`, `ecm`, `ecm_subset`, `serial` (`gser`), `acm`, `hid`

@@ -26,6 +26,20 @@ Each run is a full clean build (`rm -rf out`, defconfig + fragments, `dtbs`,
 - **mold is unusable**: it does not accept the short `-n` flag or
   `OUTPUT_ARCH()` in `vdso.lds.S`.
 
+## v14 measurements
+
+Build with EROFS and SquashFS enabled (Gate 8 in the pipeline):
+
+| Variant | PASS | Time | Conditions |
+|---|---|---|---|
+| KSU | 101 | 435 s | warm ccache, `-j12` |
+| NoKSU | 88 | 429 s | warm ccache, `-j12` |
+
+The first v14 run without Gate 8 took 401 s (KSU) and 408 s (NoKSU). The
+difference is within cache-warmup noise, not a consequence of the new
+filesystems: `fs/erofs` and `fs/squashfs` add about 30 files, well under a second
+across 12 jobs.
+
 ## Final configuration
 
 ```

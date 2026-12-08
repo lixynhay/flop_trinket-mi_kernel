@@ -30,7 +30,7 @@
 
 ## Глубокий аудит v12 (FLOP-014)
 
-Гейты сборки v13: [`security-reports/v13-gates.md`](https://github.com/lixynhay/flop_trinket-mi_kernel/blob/floppy-unity/security-reports/v13-gates.md) — 87 проверок для KSU и 74 для NoKSU, все пройдены.
+Гейты сборки v14: `security-reports/v14-gates.md` — 101 проверка для KSU и 88 для NoKSU, все пройдены. Gate 8 добавлен в v14 и проверяет EROFS/SquashFS.
 
 `security-reports/deep-audit-v12.md` — статический аудит всех кастомных
 модификаций v12: Wi-Fi (qcacld-3.0 + mac80211), USB Gadget, Docker/namespaces,
@@ -41,17 +41,26 @@ KernelSU/SUSFS. Покрыты все четыре подсистемы; для 
 | ID | Severity | Дефект | Статус |
 |---|---|---|---|
 | DEEP-01 | Medium | `wma_inject_init()`: `atomic_inc_return() != 1` и `READY = 2` — второй параллельный вызывающий видел «готово» и работал с неинициализированными списком, спинлоком и work | исправлено в v13 |
-| DEEP-02 | Low | гонка enqueue/deinit при SSR или выгрузке модуля | известно, v14 |
+| DEEP-02 | Low | гонка enqueue/deinit при SSR или выгрузке модуля | известно, v15 |
 | DEEP-03 | Medium | `usb_arsenal.sh` исполнял (`source`) state-файл из `/data/local/tmp`, писабельного shell-пользователем | исправлено в v13 |
 | DEEP-04 | Medium | `ksu_handle_setresuid()` выполняет `disable_seccomp()` и `ksu_install_fd()` до проверки прав (upstream KernelSU-Next) | принятый риск |
 | DEEP-05 | Medium | `CONFIG_USER_NS=y` на 4.14 без `USER_NS_UNPRIVILEGED` | митигация в README |
-| DEEP-06 | Low | wakelock монитора не отпускается при `ip link down` | известно, v14 |
+| DEEP-06 | Low | wakelock монитора не отпускается при `ip link down` | известно, v15 |
 
 Critical и High не найдено. Проверено без находок: границы `f_hid`
 report descriptor и EP0-буфера, SCSI LBA и CBW в `f_mass_storage`, `ifname` в
 `u_ether`, отсутствие `FS_USERNS_MOUNT` у overlayfs, таблица прав ioctl в KSU,
 root-гейт SUSFS, refcount и владение nbuf в инъекции, а также `wma_fill_tx_stats`
 (upstream-фикс OOB в tx_stats в дереве уже присутствует).
+
+## v14: совместимость с прошивками
+
+v14 включает EROFS и SquashFS — до этого прошивка с образами `system`/`vendor`
+в EROFS не могла их смонтировать (бутлуп на старте). Обе ФС собраны в ядро и
+проверяются Gate 8 на каждой сборке: конфиг-символы, декомпрессоры, символы в
+`vmlinux` и регистрация имён ФС.
+
+Подробности: [Совместимость с прошивками](rom-compatibility.md).
 
 Номера CVE для наших путей не подтверждены: Context7 не содержит qcacld-3.0 и
 документации ядра, `websearch` недоступен. Сверка велась по сообщениям коммитов

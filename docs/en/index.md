@@ -16,6 +16,7 @@ Linux kernel for Xiaomi Redmi Note 8 / Note 8T (Qualcomm trinket platform).
 
 - [Build](build.md) — `build.sh`, manual recipe, artifacts
 - [Features](features.md) — drivers, patches, KSU/SUSFS, Docker, USB
+- [ROM compatibility](rom-compatibility.md) — AOSP 11–17, MIUI/HyperOS
 - [Testing](testing.md) — monitor mode on WCN3990
 - [Security](security.md) — audits and fixed defects
 - [Benchmarks](benchmarks.md) — build time measurements

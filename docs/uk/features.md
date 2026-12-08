@@ -61,6 +61,19 @@ Monitor mode вмикається записом `4` у `/sys/module/wlan/parame
 > (і, як наслідок, `unshare -U` та rootless-контейнери). Якщо Docker потрібен —
 > замість `0` задайте невеликий ліміт, наприклад `100`.
 
+## Файлові системи
+
+| ФС | Призначення |
+|---|---|
+| ext4 | `/system`, `/vendor` у більшості прошивок |
+| F2FS | `/data` |
+| **EROFS** (v14+) | стиснені read-only образи `system`/`vendor` в AOSP 11+ |
+| **SquashFS** (v14+) | альтернатива EROFS у частині legacy-прошивок |
+
+EROFS увімкнено з підопціями `XATTR`, `POSIX_ACL`, `SECURITY`, `ZIP` (остання
+потребує `LZ4_DECOMPRESS`); SquashFS — з `XATTR`, `ZLIB`. До v14 обидві ФС були
+відсутні в конфігу, тому прошивка з образами в EROFS не могла їх змонтувати.
+
 ## USB Gadget
 
 `mass_storage`, `rndis`, `ecm`, `ecm_subset`, `serial` (`gser`), `acm`, `hid`

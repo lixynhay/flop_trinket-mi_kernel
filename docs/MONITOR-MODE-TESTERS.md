@@ -7,7 +7,7 @@
 
 | Требование | Проверка |
 |---|---|
-| Ядро v9 или новее | `uname -r` → `4.14.357` |
+| Ядро v14 или новее | `uname -r` → `4.14.357` |
 | Root (KernelSU Next или Magisk) | `su -c id` → `uid=0` |
 | Загружен модуль `wlan` | `grep "^wlan " /proc/modules` |
 | Резервная копия `boot` и `dtbo` | TWRP/OrangeFox → Backup |
@@ -97,6 +97,36 @@ su -c 'iw dev wlan0 info'
 Ожидаемый вывод: `channel 6 (2437 MHz)`.
 
 Доступен только диапазон 2.4 ГГц (`BandCapability=1` в стоковой прошивке).
+
+## 1.6 Live-переключение (v12+)
+
+С v12 драйвер умеет менять тип интерфейса через cfg80211 без перезапуска чипа.
+Поддерживаются `STATION`, `ADHOC`, `P2P_CLIENT`, `P2P_GO`, `AP`, `MONITOR`
+(`wlan_hdd_cfg80211.c`, `wiphy->interface_modes`).
+
+```sh
+su -c 'ip link set wlan0 down'
+su -c 'iw dev wlan0 set type monitor'
+su -c 'ip link set wlan0 up'
+su -c 'iw dev wlan0 info'
+```
+
+Обратно в станцию:
+
+```sh
+su -c 'ip link set wlan0 down'
+su -c 'iw dev wlan0 set type managed'
+su -c 'ip link set wlan0 up'
+```
+
+Признак того, что сработал именно live-путь — строка в `dmesg`:
+
+```sh
+su -c 'dmesg | grep -i "Acquire wakelock for monitor mode"'
+```
+
+Не путать с `enable_monitor.sh on --live`: та опция меняет `con_mode`, то есть
+выполняет teardown/rebuild драйвера. Здесь меняется только тип интерфейса.
 
 ## 2. Коды возврата
 

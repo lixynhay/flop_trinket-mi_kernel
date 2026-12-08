@@ -16,6 +16,7 @@
 
 - [Сборка](build.md) — `build.sh`, ручной рецепт, артефакты
 - [Возможности](features.md) — драйверы, патчи, KSU/SUSFS, Docker, USB
+- [Совместимость с прошивками](rom-compatibility.md) — AOSP 11–17, MIUI/HyperOS
 - [Тестирование](testing.md) — monitor mode на WCN3990
 - [Безопасность](security.md) — аудиты и исправленные дефекты
 - [Бенчмарки](benchmarks.md) — замеры скорости сборки
