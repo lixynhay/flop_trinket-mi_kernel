@@ -191,10 +191,12 @@ reports/current-status.md         ← этот документ
 
 | Файл | Размер | sha256 |
 |---|---|---|
-| `FlopKernel_NetHunter_willow_v14_KSU.zip` | 25 272 706 B | `6e30654a34e6599e53f8064a54eebe318bfe628926ea1b8658c7c59fe1b363f4` |
+| `FlopKernel_NetHunter_willow_v14_KSU.zip` | 25 272 857 B | `9ef6e0c34897450a108b8600219c7fafe234c9631e570c3e5ddedabb63623033` |
 | `FlopKernel_NetHunter_willow_v14_NoKSU.zip` | 25 212 059 B | `6d402b76901036ddda494831f742cd261329006ae4401f180beeed14cb03185b` |
 
-`Image.gz-dtb` (из ZIP): KSU 17 621 314 B, NoKSU 17 560 397 B.
+`Image.gz-dtb` (из ZIP): KSU 17 621 926 B, NoKSU 17 560 397 B.
+Оба архива: `versionCode=14`, 17 модулей, `usb_arsenal.sh` совпадает с
+`scripts/usb_arsenal.sh` по sha256 (`d8cf35ea…`).
 
 ---
 
@@ -259,8 +261,11 @@ reports/current-status.md         ← этот документ
    каталога, поэтому `artifacts/v14-ksu` содержал NoKSU-образ. Скрипт
    переписан: образы берутся из ZIP соответствующего варианта, а
    `vmlinux`/`System.map` — из `out/` только если размер `Image.gz-dtb` совпадает
-   с ZIP этого варианта. Снимок NoKSU снят из NoKSU-сборки; для KSU выполняется
-   отдельная пересборка, чтобы его `vmlinux` тоже был подлинным.
+   с ZIP этого варианта.
+
+   Итог: KSU пересобран отдельно (101/0, 400 s), снимки теперь подлинные и
+   различаются — `vmlinux` 51 073 704 B (KSU) против 50 844 960 B (NoKSU),
+   `Image.gz-dtb` 17 621 926 B против 17 560 397 B.
 
 ---
 
