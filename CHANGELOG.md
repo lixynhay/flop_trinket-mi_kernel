@@ -8,6 +8,74 @@
 
 Пусто.
 
+## [v12-nethunter-beta] — 2026-12-08
+
+Live Monitor Mode без перезагрузки чипа, исправление wakelock, переработка
+системы сборки.
+
+### Added
+
+- **Live Monitor Mode (vdev-level).** Переключение в monitor mode через
+  `__wlan_hdd_cfg80211_change_iface()` без `pld_power_off`: прошивка WCN3990
+  не проходит cold-boot, чип не требует перезапуска.
+  - `hdd_switch_to_monitor()`: stop → deinit → `device_mode = MONITOR` →
+    radiotap framing + `wlan_mon_drv_ops` → start → `hdd_enable_monitor_rx()`.
+  - Обратный переход через `old_mode` в `hdd_change_adapter_mode()` и
+    AP-ветку.
+  - `netdev_ops` устанавливаются явно (`hdd_set_mon_ops()` /
+    `hdd_set_managed_ops()`), без обращения к глобальному conparam.
+  - `hdd_mon_mode_ether_setup()` больше не static, сохраняет `IFF_UP`;
+    добавлена `hdd_mon_restore_ether_setup()`.
+  - `hdd_enable_monitor_rx()`: PS/WoW off, RX-callback, старт очередей,
+    best-effort inject-vdev.
+- **`build.sh`** в корне репозитория: варианты `ksu`/`noksu`,
+  `CCACHE_DIR=/dev/shm/ccache`, `CC="ccache clang"`, `-j$(nproc)` (не более
+  12), `LD=aarch64-linux-gnu-ld`, автоматический `gate_check.sh`.
+- **`docs/BUILD-BENCHMARKS.md`**: замеры S1–S6, обоснование флагов.
+- **`reports/FLOP-012-implementation.md`**, **`security-reports/FLOP-012-review.md`**.
+
+### Fixed
+
+- **RTNL deadlock (дефект v9).** `__hdd_mon_open()` выполняется под
+  `ASSERT_RTNL` (`ndo_open`), но вызывал
+  `hdd_inject_get_tx_vdev_id()` → `hdd_open_adapter(..., rtnl_held=false)` →
+  `register_netdev()` → `rtnl_lock()`. Рекурсивный захват. Параметр
+  `rtnl_held` проброшен во все вызовы.
+- **`sme_delete_mon_session(WLAN_UMAC_VDEV_ID_MAX)`.** Ветка MONITOR в
+  `hdd_stop_adapter()` отправляла удаление сессии с невалидным id, если vdev
+  ещё не создан. Добавлен guard по `SME_SESSION_OPENED`.
+- **Wakelock в live-пути (NIT-1).** `monitor_mode_wakelock` захватывался
+  только в `hdd_driver_mode_change()`. При live-переключении с погашенным
+  экраном подсистема уходила в suspend и monitor RX терял кадры. Захват
+  добавлен в `hdd_switch_to_monitor()`, освобождение — в rollback и в обоих
+  путях выхода из monitor mode, под условием, что лок действительно взят.
+
+### Changed
+
+- `anykernel.sh` (`kernel.string`) и `modules/module.prop` → `v12` /
+  `versionCode=12`.
+- `README.md`: разделы «Быстрая сборка» и «Сборка вручную», ссылки в Credits.
+
+### Verified
+
+- `wlan.ko`: 0 ошибок, 0 предупреждений в `hdd/` (3 предупреждения в
+  `rtl8188eus` предсуществующие).
+- Gate Symbols: `hdd_nl_to_qdf_iface_type`, `hdd_switch_to_monitor`,
+  `hdd_enable_monitor_rx`, `hdd_mon_restore_ether_setup`, `hdd_set_mon_ops`.
+- Ревью SecAuditor: `APPROVE with nits`, UAF / double-free / утечек не найдено
+  (`security-reports/FLOP-012-review.md`).
+
+### Known Issues
+
+- **NIT-2: `pdev->monitor_vdev` без NULL-check.** `dp_get_mon_vdev_from_pdev_wifi3()`
+  (`dp_main.c:6958`) разыменовывает `pdev->monitor_vdev` без проверки на NULL.
+  Если `cdp_vdev_attach` не успел к моменту `hdd_enable_monitor_mode()`,
+  возможен NULL-deref. Дефект предсуществующий (есть и на загрузочном пути),
+  не внесён FLOP-012. Перенесено на v13.
+- Live Monitor Mode не проверен на железе (blind build): принимает ли прошивка
+  WCN3990 смену типа vdev in-place без пересоздания pdev.
+- Конкуренция MON+STA вне scope FLOP-012.
+
 ## [v11-nethunter-beta] — 2026-12-07
 
 Docker (экспериментально), переписанная очередь инъекций mgmt-кадров,
@@ -348,6 +416,7 @@ USB Gadget Arsenal.
 
 - `CONFIG_KPROBES` был отключён, из-за чего kprobes-хук KernelSU не собирался.
 
+[v12-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v12-nethunter-beta
 [v11-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v11-nethunter-beta
 [v10-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v10-nethunter-beta
 [v9-nethunter-beta]: https://github.com/lixynhay/flop_trinket-mi_kernel/releases/tag/v9-nethunter-beta
