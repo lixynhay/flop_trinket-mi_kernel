@@ -1,0 +1,1232 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Linux 4.14.357 kernel for Xiaomi Redmi Note 8 / 8T (ginkgo/willow)">
+      
+      
+      
+        <link rel="canonical" href="https://lixynhay.github.io/flop_trinket-mi_kernel/en/rom-compatibility/">
+      
+      
+        <link rel="prev" href="../features/">
+      
+      
+        <link rel="next" href="../testing/">
+      
+      
+        
+          <link rel="alternate" href="../../rom-compatibility/" hreflang="ru">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../uk/rom-compatibility/" hreflang="uk">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ROM compatibility - FlopKernel NetHunter</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rom-compatibility" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../" title="FlopKernel NetHunter" class="md-header__button md-logo" aria-label="FlopKernel NetHunter" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlopKernel NetHunter
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ROM compatibility
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Светлая тема"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Светлая тема" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Тёмная тема"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Тёмная тема" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../rom-compatibility/" hreflang="ru" class="md-select__link">
+              Русский
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../uk/rom-compatibility/" hreflang="uk" class="md-select__link">
+              Українська
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lixynhay/flop_trinket-mi_kernel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lixynhay/flop_trinket-mi_kernel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../" title="FlopKernel NetHunter" class="md-nav__button md-logo" aria-label="FlopKernel NetHunter" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    FlopKernel NetHunter
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lixynhay/flop_trinket-mi_kernel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lixynhay/flop_trinket-mi_kernel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlopKernel NetHunter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ROM compatibility
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ROM compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-zip-actually-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the ZIP actually does
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conditions-for-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditions for compatibility
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conditions for compatibility">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-matching-vermagic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Matching vermagic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-matching-config_modversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Matching CONFIG_MODVERSIONS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-filesystems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Filesystems
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-dynamic-partitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Dynamic partitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#android-10-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Android 10+ requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known limitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-miui-and-hyperos-are-not-supported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why MIUI and HyperOS are not supported
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compatibility-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compatibility table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-check-your-rom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to check your ROM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-zip-actually-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the ZIP actually does
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conditions-for-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditions for compatibility
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conditions for compatibility">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-matching-vermagic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Matching vermagic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-matching-config_modversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Matching CONFIG_MODVERSIONS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-filesystems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Filesystems
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-dynamic-partitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Dynamic partitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#android-10-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Android 10+ requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known limitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-miui-and-hyperos-are-not-supported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why MIUI and HyperOS are not supported
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compatibility-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compatibility table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-check-your-rom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to check your ROM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="rom-compatibility">ROM compatibility<a class="headerlink" href="#rom-compatibility" title="Permanent link">&para;</a></h1>
+<p>The kernel is installed over the ROM's <strong>stock <code>boot</code></strong> image. The <code>system</code> and
+<code>vendor</code> partitions are not modified; <code>dtbo</code> is rewritten, and a systemless
+module is installed into <code>/data</code> (see below). Compatibility therefore depends
+on three things: which kernel features the userspace needs, whether the vendor
+kernel modules match this kernel, and which filesystems the ROM uses.</p>
+<p><strong>This is not "100 % works".</strong> The build is blind: it has not been tested on
+hardware. The wording below is "architecturally compatible" and "expected to
+work", not a guarantee.</p>
+<hr />
+<h2 id="what-the-zip-actually-does">What the ZIP actually does<a class="headerlink" href="#what-the-zip-actually-does" title="Permanent link">&para;</a></h2>
+<p>The archive is built on AnyKernel3 and does three things:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># anykernel.sh</span>
+<span class="nv">BLOCK</span><span class="o">=</span>boot<span class="p">;</span><span class="w">            </span><span class="c1"># A-only, no A/B slots</span>
+<span class="nv">IS_SLOT_DEVICE</span><span class="o">=</span><span class="m">0</span><span class="p">;</span>
+dump_boot<span class="p">;</span><span class="w">             </span><span class="c1"># unpack the ROM's boot image</span>
+write_boot<span class="p">;</span><span class="w">            </span><span class="c1"># swap in kernel + DTB, repack</span>
+</code></pre></div>
+<ol>
+<li><strong>Replaces the kernel and DTB inside <code>boot</code>.</strong> The ramdisk is not patched:
+   there are no edits to <code>init.rc</code>, <code>fstab</code> or anything else — the ROM's own
+   ramdisk stays.</li>
+<li><strong>Flashes <code>dtbo</code>.</strong> <code>write_boot</code> calls <code>flash_generic dtbo</code>
+   (<code>tools/ak3-core.sh:643</code>), and <code>dtbo.img</code> ships in the archive. The separate
+   <code>dtbo</code> partition really is rewritten.</li>
+<li><strong>Installs a systemless module into <code>/data</code>.</strong> After writing boot, the
+   archive mounts <code>/data</code> and copies <code>modules/</code> to
+   <code>/data/adb/modules/flop_nethunter</code>, plus <code>service.sh</code> into
+   <code>/data/adb/service.d</code> (<code>anykernel.sh:49-64</code>). That is how <code>wlan.ko</code>, the
+   Realtek drivers and the scripts are delivered.</li>
+</ol>
+<p>What does <strong>not</strong> happen:</p>
+<ul>
+<li><strong>No <code>fstab</code> is shipped.</strong> Partitions and mount points come from the ROM.</li>
+<li><strong><code>system</code> and <code>vendor</code> partitions are not modified.</strong> Kernel modules in
+  <code>vendor/lib/modules</code> stay the ones the ROM installed.</li>
+<li><strong><code>vbmeta</code> is not patched.</strong> <code>PATCH_VBMETA_FLAG=auto</code> means "leave it alone"
+  unless the flag is set explicitly (<code>tools/ak3-core.sh:468-472</code>).</li>
+</ul>
+<hr />
+<h2 id="conditions-for-compatibility">Conditions for compatibility<a class="headerlink" href="#conditions-for-compatibility" title="Permanent link">&para;</a></h2>
+<p>This is the key section. If the conditions do not hold, the kernel will either
+refuse the ROM's vendor modules or fail to mount its partitions.</p>
+<h3 id="1-matching-vermagic">1. Matching <code>vermagic</code><a class="headerlink" href="#1-matching-vermagic" title="Permanent link">&para;</a></h3>
+<p>A kernel module loads only if its <code>vermagic</code> matches the kernel. Our <code>wlan.ko</code>
+is built with</p>
+<div class="highlight"><pre><span></span><code>vermagic=4.14.357 SMP preempt mod_unload modversions aarch64
+</code></pre></div>
+<p>If the ROM was built on a different kernel (say <code>4.14.190</code>), its modules in
+<code>vendor/lib/modules</code> will report <code>version magic ... should be ...</code> and <strong>will
+not load</strong>. Check in advance:</p>
+<div class="highlight"><pre><span></span><code>adb<span class="w"> </span>shell<span class="w"> </span>uname<span class="w"> </span>-r<span class="w">      </span><span class="c1"># should be 4.14.357</span>
+</code></pre></div>
+<h3 id="2-matching-config_modversions">2. Matching <code>CONFIG_MODVERSIONS</code><a class="headerlink" href="#2-matching-config_modversions" title="Permanent link">&para;</a></h3>
+<p>Our kernel is built with <code>CONFIG_MODVERSIONS=y</code> and <code>CONFIG_MODULE_FORCE_LOAD</code>
+is <strong>off</strong>. That has two consequences in <code>kernel/module.c</code>:</p>
+<ul>
+<li>a module built <strong>without</strong> <code>MODVERSIONS</code> has no <code>__versions</code> section
+  (<code>versindex == 0</code>) → <code>try_to_force_load()</code> → without <code>FORCE_LOAD</code> it returns
+  <code>-ENOEXEC</code> (<code>kernel/module.c:1297-1298, 1263-1271</code>) → <strong>the module will not
+  load</strong>;</li>
+<li>a module with <code>MODVERSIONS</code> but built against a different tree gets
+  <code>disagrees about version of symbol</code> (<code>kernel/module.c:1325-1328</code>) → <strong>it will
+  not load either</strong>.</li>
+</ul>
+<p>The stock <code>arch/arm64/configs/vendor/trinket-perf_defconfig:370</code> contains
+<code># CONFIG_MODVERSIONS is not set</code>. So if your ROM is built from that config
+unmodified, its vendor modules will not match.</p>
+<p>There is no way to read the ROM's kernel config from userspace. A practical
+sign: if <code>dmesg</code> fills with <code>disagrees about version of symbol</code> or <code>no symbol
+version for</code> after installing, this is the cause.</p>
+<h3 id="3-filesystems">3. Filesystems<a class="headerlink" href="#3-filesystems" title="Permanent link">&para;</a></h3>
+<p>The ROM must use filesystems this kernel can mount: <strong>ext4</strong>, <strong>F2FS</strong>,
+<strong>EROFS</strong> or <strong>SquashFS</strong>. All four are enabled from v14 on.</p>
+<h3 id="4-dynamic-partitions">4. Dynamic partitions<a class="headerlink" href="#4-dynamic-partitions" title="Permanent link">&para;</a></h3>
+<p>Support is present; there is no extra condition:</p>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dm-linear</code> (slicing <code>super</code>)</td>
+<td>present, built into <code>dm-mod</code></td>
+<td><code>drivers/md/Makefile:6</code> — <code>dm-mod-y += ... dm-linear.o</code> unconditionally; <code>vmlinux</code> has <code>dm_linear_ctr</code>, <code>dm_linear_map</code></td>
+</tr>
+<tr>
+<td><code>dm-verity</code> (the target itself)</td>
+<td>present</td>
+<td><code>CONFIG_DM_VERITY=y</code>; <code>verity_ctr</code> in <code>vmlinux</code>; <code>dm-verity-target.o</code> and <code>dm-verity-fec.o</code> built</td>
+</tr>
+<tr>
+<td><code>dm-verity</code> for AVB hashtrees from <code>vbmeta</code></td>
+<td><strong>disabled</strong></td>
+<td><code># CONFIG_DM_VERITY_AVB is not set</code>; <code>CONFIG_DM_ANDROID_VERITY</code> absent; no <code>dm-verity-avb.o</code> / <code>dm-android-verity.o</code> in the build</td>
+</tr>
+<tr>
+<td><code>dm-crypt</code> (<code>/data</code> encryption)</td>
+<td>present</td>
+<td><code>CONFIG_DM_CRYPT=y</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>A note on <code>CONFIG_DM_LINEAR</code>.</strong> No such symbol exists in 4.14: <code>dm-linear</code>
+is not a separate option but part of <code>dm-mod</code>. So <code>grep CONFIG_DM_LINEAR</code> finds
+nothing, and that does not mean the support is missing. Check the built kernel
+instead:</p>
+<div class="highlight"><pre><span></span><code>llvm-nm<span class="w"> </span>out/vmlinux<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>dm_linear_ctr
+</code></pre></div>
+<p><strong>A note on AVB.</strong> Base <code>dm-verity</code> is there, but the targets that read a
+hashtree from <code>vbmeta</code> (<code>DM_VERITY_AVB</code>, <code>DM_ANDROID_VERITY</code>) are off. ROMs
+that verify integrity through <code>vbmeta</code> may fail to mount their partitions. That
+is a separate limitation, not "AVB is supported".</p>
+<hr />
+<h2 id="android-10-requirements">Android 10+ requirements<a class="headerlink" href="#android-10-requirements" title="Permanent link">&para;</a></h2>
+<p>A modern userspace (lmkd, ZRAM, binder) uses specific options. All of them are
+enabled in the final v13 config (<code>resolved.config</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CONFIG_PSI</code></td>
+<td><code>y</code></td>
+<td>Pressure Stall Information; <code>lmkd</code> uses PSI as its primary pressure source (there is a <code>vmpressure</code> fallback when absent)</td>
+</tr>
+<tr>
+<td><code>CONFIG_MEMCG</code>, <code>CONFIG_MEMCG_SWAP</code></td>
+<td><code>y</code></td>
+<td>per-cgroup memory accounting</td>
+</tr>
+<tr>
+<td><code>CONFIG_ANDROID_LOW_MEMORY_KILLER</code></td>
+<td><code>y</code></td>
+<td>stock LMK</td>
+</tr>
+<tr>
+<td><code>CONFIG_ZRAM</code>, <code>CONFIG_ZSMALLOC</code></td>
+<td><code>y</code></td>
+<td>zram for swap</td>
+</tr>
+<tr>
+<td><code>CONFIG_ZSWAP</code></td>
+<td><code>y</code></td>
+<td>compressed swap</td>
+</tr>
+<tr>
+<td><code>CONFIG_ANDROID_BINDERFS</code></td>
+<td><code>y</code></td>
+<td><code>binderfs</code>; needed by ROMs that mount it (typically from Android 11)</td>
+</tr>
+<tr>
+<td><code>CONFIG_ANDROID_BINDER_DEVICES</code></td>
+<td><code>"binder,hwbinder,vndbinder"</code></td>
+<td>all three binder domains</td>
+</tr>
+<tr>
+<td><code>CONFIG_SECURITY_SELINUX</code></td>
+<td><code>y</code></td>
+<td>SELinux</td>
+</tr>
+<tr>
+<td><code>CONFIG_F2FS_FS</code> (+<code>XATTR</code>, <code>POSIX_ACL</code>, <code>SECURITY</code>)</td>
+<td><code>y</code></td>
+<td><code>/data</code> on F2FS</td>
+</tr>
+<tr>
+<td><code>CONFIG_EXT4_FS</code></td>
+<td><code>y</code></td>
+<td><code>/system</code>, <code>/vendor</code> on ext4</td>
+</tr>
+<tr>
+<td><code>CONFIG_OVERLAY_FS</code></td>
+<td><code>y</code></td>
+<td>overlayfs</td>
+</tr>
+</tbody>
+</table>
+<p>The kernel version is <code>4.14.357</code> (<code>Makefile</code>, <code>kernel.release</code>). This is the
+4.14 branch trinket (willow/ginkgo) ROMs are built on; the device never moved to
+GKI or <code>vendor_boot</code>, so the boot image stays a single-section <code>boot</code>
+(<code>BLOCK=boot</code>, <code>IS_SLOT_DEVICE=0</code>).</p>
+<hr />
+<h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>EROFS and SquashFS were disabled before v14.</strong> v13 had
+  <code># CONFIG_EROFS_FS is not set</code> and <code># CONFIG_SQUASHFS is not set</code>, even though
+  the sources are in the tree and the stock <code>trinket-perf_defconfig:5461</code>
+  enables EROFS. A ROM with EROFS images could not mount them. From v14 on both
+  are enabled (<code>CONFIG_EROFS_FS=y</code>, <code>CONFIG_SQUASHFS=y</code>); verify with
+  <code>grep EROFS /proc/filesystems</code> on the device.</li>
+<li><strong>AVB targets are disabled</strong> (see above).</li>
+<li><strong>Blind build.</strong> The kernel has not run on hardware. Everything above is a
+  static analysis of the configuration and symbols, not a test result.</li>
+</ul>
+<hr />
+<h2 id="why-miui-and-hyperos-are-not-supported">Why MIUI and HyperOS are not supported<a class="headerlink" href="#why-miui-and-hyperos-are-not-supported" title="Permanent link">&para;</a></h2>
+<p>Three independent reasons, and the first applies beyond MIUI:</p>
+<ol>
+<li><strong>Our <code>CONFIG_MODVERSIONS=y</code> against a different config on the ROM.</strong> Modules
+   are CRC-checked per symbol, and a module without a <code>__versions</code> section does
+   not load at all (<code>kernel/module.c:1297-1298</code>). The same limitation hits any
+   ROM built without <code>MODVERSIONS</code> — see "Conditions for compatibility".</li>
+<li><strong>MIUI-specific interfaces.</strong> Part of the functionality (thermal, charging,
+   performance) lives in vendor modules on MIUI and expects specific sysfs/procfs
+   nodes of the stock kernel. The tree does have <code>CONFIG_MACH_XIAOMI=y</code> and the
+   touch driver <code>CONFIG_TOUCHSCREEN_XIAOMI_C3J=y</code>, but that is not enough for
+   the rest.</li>
+<li><strong>AVB / dm-verity.</strong> If the bootloader verifies integrity with MIUI keys,
+   replacing the kernel changes the boot image hash and bootloops. On an
+   unlocked bootloader verification is usually disabled, and then this point
+   does not apply — but the first two remain.</li>
+</ol>
+<p>MIUI ports and HyperOS inherit the same limitations.</p>
+<hr />
+<h2 id="compatibility-table">Compatibility table<a class="headerlink" href="#compatibility-table" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>ROM</th>
+<th>Status</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>AOSP 11-13</strong> (dynamic partitions, super)</td>
+<td>Architecturally compatible</td>
+<td><code>dm-linear</code>/<code>dm-verity</code>/<code>dm-crypt</code> present; PSI, memcg, zram, binderfs, F2FS/ext4/overlayfs enabled. Requires matching <code>vermagic</code> and <code>MODVERSIONS</code></td>
+</tr>
+<tr>
+<td><strong>AOSP 14-17</strong> (dynamic partitions)</td>
+<td>Architecturally compatible</td>
+<td>same 4.14 kernel and same option set; same <code>vermagic</code>/<code>MODVERSIONS</code> conditions</td>
+</tr>
+<tr>
+<td><strong>LineageOS, crDroid, PixelExperience, Project Infinity X</strong></td>
+<td>Recommended (AOSP vendor)</td>
+<td>usually built from a fork of the stock trinket tree, so <code>vermagic</code> and the module config match; verify with <code>uname -r</code></td>
+</tr>
+<tr>
+<td><strong>AOSP ROM on EROFS / SquashFS</strong></td>
+<td>Architecturally compatible from v14</td>
+<td><code>CONFIG_EROFS_FS=y</code>, <code>CONFIG_SQUASHFS=y</code> from v14; both were off in v13</td>
+</tr>
+<tr>
+<td><strong>ROM verifying AVB through <code>vbmeta</code></strong></td>
+<td>May fail to mount partitions</td>
+<td><code>DM_VERITY_AVB</code>/<code>DM_ANDROID_VERITY</code> are off</td>
+</tr>
+<tr>
+<td><strong>MIUI / HyperOS and their ports</strong></td>
+<td>Not supported (bootloop risk)</td>
+<td>vendor module CRCs, MIUI-specific interfaces, AVB/dm-verity</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="how-to-check-your-rom">How to check your ROM<a class="headerlink" href="#how-to-check-your-rom" title="Permanent link">&para;</a></h2>
+<p>Before installing:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># kernel version — must match 4.14.357</span>
+adb<span class="w"> </span>shell<span class="w"> </span>uname<span class="w"> </span>-r
+
+<span class="c1"># Android version</span>
+adb<span class="w"> </span>shell<span class="w"> </span>getprop<span class="w"> </span>ro.build.version.release
+
+<span class="c1"># is there a super partition (dynamic partitions)?</span>
+adb<span class="w"> </span>shell<span class="w"> </span>ls<span class="w"> </span>/dev/block/by-name<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>super
+
+<span class="c1"># which filesystems the current kernel knows</span>
+adb<span class="w"> </span>shell<span class="w"> </span>cat<span class="w"> </span>/proc/filesystems<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'erofs|f2fs|ext4'</span>
+
+<span class="c1"># which vendor modules the ROM ships</span>
+adb<span class="w"> </span>shell<span class="w"> </span>ls<span class="w"> </span>/vendor/lib/modules
+</code></pre></div>
+<p>If <code>uname -r</code> is not <code>4.14.357</code>, the vendor modules most likely will not match.
+If <code>erofs</code> is in the filesystem list, v14 supports it; v13 could not mount such
+images.</p>
+<p>After installing, if something is wrong:</p>
+<div class="highlight"><pre><span></span><code>adb<span class="w"> </span>shell<span class="w"> </span>dmesg<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-100
+</code></pre></div>
+<p>Look for <code>disagrees about version of symbol</code>, <code>no symbol version for</code> (module
+problem) or mount errors (filesystem problem).</p>
+<hr />
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Expected to work:</strong> AOSP ROMs 11-17 on trinket (willow/ginkgo), provided
+  their kernel is <code>4.14.357</code> and their vendor modules are built with a matching
+  config, on ext4/F2FS.</li>
+<li><strong>Not supported:</strong> MIUI, HyperOS and their ports.</li>
+<li><strong>Needs a rebuild:</strong> only ROMs verifying AVB through <code>vbmeta</code> (EROFS and
+  SquashFS are supported from v14).</li>
+</ul>
+<p>If your ROM does not boot, attach <code>dmesg</code> and the output of <code>uname -r</code>; they
+show what was missing.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      GPLv2. Blind build — test at your own risk.
+    </div>
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lixynhay/flop_trinket-mi_kernel" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.top", "navigation.sections", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
